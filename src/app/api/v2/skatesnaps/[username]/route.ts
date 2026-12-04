@@ -6,11 +6,14 @@ import { HAFSQL_Database } from '@/lib/hafsql_database';
 import { normalizePost } from '../../feed/helpers';
 import { dealiasSoftPosts } from '@/lib/soft-posts';
 import { listCacheHeaders } from '@/lib/cdn-cache';
+import { fetchFeedRows } from '../../feed/feed-query';
 
 const db = new HAFSQL_Database();
 
 const DEFAULT_PAGE = Number(process.env.DEFAULT_PAGE) || 1;
 const DEFAULT_FEED_LIMIT = Number(process.env.DEFAULT_FEED_LIMIT) || 25;
+const COMMUNITY = process.env.MY_COMMUNITY_CATEGORY || 'hive-173115';
+const PARENT_PERMLINK = process.env.PARENT_PERMLINK || '';
 
 export async function GET(
     request: NextRequest,
@@ -26,125 +29,7 @@ export async function GET(
         const limit = Math.max(1, Number(searchParams.get('limit')) || Number(DEFAULT_FEED_LIMIT));
         const offset = (page - 1) * limit;
 
-        // Get total count for pagination
-        const {rows: totalRows} = await db.executeQuery(`
-          SELECT COUNT(*) AS total
-          FROM comments c
-          WHERE c.author = @username
-          AND c.parent_permlink SIMILAR TO 'snap-container-%'
-          AND c.json_metadata @> '{"tags": ["hive-173115"]}'
-          AND c.deleted = false;
-        `, [{ name: 'username', value: username }]);
-
-        const total = parseInt(totalRows[0].total);
-
-        // Get paginated data
-        const {rows: hafRows} = await db.executeQuery(`
-SELECT 
-    c.body, 
-    c.author, 
-    c.permlink, 
-    c.parent_author, 
-    c.parent_permlink, 
-    c.created, 
-    c.last_edited, 
-    c.cashout_time, 
-    c.remaining_till_cashout, 
-    c.last_payout, 
-    c.tags, 
-    c.category, 
-    c.json_metadata AS post_json_metadata, 
-    c.root_author, 
-    c.root_permlink, 
-    c.pending_payout_value, 
-    c.author_rewards, 
-    c.author_rewards_in_hive, 
-    c.total_payout_value, 
-    c.curator_payout_value, 
-    c.beneficiary_payout_value, 
-    c.total_rshares, 
-    c.net_rshares, 
-    c.total_vote_weight, 
-    c.beneficiaries, 
-    c.max_accepted_payout, 
-    c.percent_hbd, 
-    c.allow_votes, 
-    c.allow_curation_rewards, 
-    c.deleted,
-    (
-        SELECT COUNT(*)
-        FROM comments ch
-        WHERE ch.parent_author = c.author
-          AND ch.parent_permlink = c.permlink
-          AND ch.deleted = false
-    ) AS children,
-    a.json_metadata AS user_json_metadata, 
-    a.reputation, 
-    a.followers, 
-    a.followings,
-    COALESCE(
-    json_agg(
-        json_build_object(
-        'id', v.id,
-        'timestamp', v.timestamp,
-        'voter', v.voter,
-        'weight', v.weight,
-        'rshares', v.rshares,
-        'total_vote_weight', v.total_vote_weight,
-        'pending_payout', v.pending_payout,
-        'pending_payout_symbol', v.pending_payout_symbol
-        )
-    ) FILTER (WHERE v.id IS NOT NULL), 
-    '[]'
-    ) as votes
-FROM comments c
-LEFT JOIN accounts a ON c.author = a.name
-LEFT JOIN operation_effective_comment_vote_view v 
-    ON c.author = v.author 
-    AND c.permlink = v.permlink
-WHERE c.author = @username
-AND c.parent_permlink SIMILAR TO 'snap-container-%'
-AND c.json_metadata @> '{"tags": ["hive-173115"]}'
-AND c.deleted = false
-GROUP BY 
-    c.body, 
-    c.author, 
-    c.permlink, 
-    c.parent_author, 
-    c.parent_permlink, 
-    c.created, 
-    c.last_edited, 
-    c.cashout_time, 
-    c.remaining_till_cashout, 
-    c.last_payout, 
-    c.tags, 
-    c.category, 
-    c.json_metadata,
-    c.root_author, 
-    c.root_permlink, 
-    c.pending_payout_value, 
-    c.author_rewards, 
-    c.author_rewards_in_hive, 
-    c.total_payout_value, 
-    c.curator_payout_value, 
-    c.beneficiary_payout_value, 
-    c.total_rshares, 
-    c.net_rshares, 
-    c.total_vote_weight, 
-    c.beneficiaries, 
-    c.max_accepted_payout, 
-    c.percent_hbd, 
-    c.allow_votes, 
-    c.allow_curation_rewards, 
-    c.deleted,
-    a.json_metadata,
-    a.reputation, 
-    a.followers, 
-    a.followings
-ORDER BY c.created DESC
-LIMIT ${limit}
-OFFSET ${offset};
-`, [{ name: 'username', value: username }]);
+        const { total, rows: hafRows } = await fetchFeedRows(db, COMMUNITY, PARENT_PERMLINK, limit, offset, username);
 
         const rows = hafRows.map(row => normalizePost(row, 'haf'));
         const dealiasedRows = await dealiasSoftPosts(rows);
