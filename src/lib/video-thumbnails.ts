@@ -182,7 +182,24 @@ export async function backfillThumbnail(
   return { status: "failed" };
 }
 
-export async function resolveThumbnails(videos: VideoEntry[]): Promise<VideoEntry[]> {
+// Pinata, then queue the transcoder when Pinata has no cover either.
+async function generateThumbnail(cid: string, row: ThumbnailRow | null): Promise<string | null> {
+  const pinataUrl = await fetchThumbnailFromPinata(cid);
+  if (pinataUrl) return pinataUrl;
+  await queueTranscoderJob(cid, row);
+  return null;
+}
+
+/**
+ * With `defer`, the response waits only for the video_thumbnails lookup (and
+ * Pinata answers already cached in memory); the Pinata call and transcoder
+ * queueing for the rest are handed to `defer` (the route passes Next's
+ * after()) and those videos come back with a null thumbnail this time.
+ */
+export async function resolveThumbnails(
+  videos: VideoEntry[],
+  defer?: (work: () => Promise<void>) => void,
+): Promise<VideoEntry[]> {
   const result = [...videos];
   const missing = result
     .map((v, i) => ({ i, hash: v.thumbnailUrl ? null : extractIPFSHash(v.videoUrl) }))
@@ -192,6 +209,7 @@ export async function resolveThumbnails(videos: VideoEntry[]): Promise<VideoEntr
 
   const uniqueHashes = Array.from(new Set(missing.map((e) => e.hash)));
   const resolved = new Map<string, string | null>();
+  const deferred: { cid: string; row: ThumbnailRow | null }[] = [];
 
   await Promise.all(
     uniqueHashes.map(async (cid) => {
@@ -201,16 +219,23 @@ export async function resolveThumbnails(videos: VideoEntry[]): Promise<VideoEntr
         return;
       }
 
-      const pinataUrl = await fetchThumbnailFromPinata(cid);
-      if (pinataUrl) {
-        resolved.set(cid, pinataUrl);
+      if (defer) {
+        const cached = pinataCache.get(cid);
+        const cachedUrl = cached && Date.now() - cached.timestamp < PINATA_CACHE_TTL ? cached.url : null;
+        resolved.set(cid, cachedUrl);
+        if (!cachedUrl) deferred.push({ cid, row });
         return;
       }
 
-      resolved.set(cid, null);
-      await queueTranscoderJob(cid, row);
+      resolved.set(cid, await generateThumbnail(cid, row));
     })
   );
+
+  if (defer && deferred.length > 0) {
+    defer(async () => {
+      await Promise.all(deferred.map(({ cid, row }) => generateThumbnail(cid, row)));
+    });
+  }
 
   for (const { i, hash } of missing) {
     result[i] = { ...result[i], thumbnailUrl: resolved.get(hash) ?? null };
