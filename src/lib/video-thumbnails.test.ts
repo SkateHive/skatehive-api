@@ -140,6 +140,28 @@ describe("resolveThumbnails", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1); // Pinata only
   });
 
+  it("with defer, answers from the DB only and runs Pinata + the transcoder in the deferred work", async () => {
+    const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
+      supabase: { video_thumbnails: [{ data: [], error: null }, { data: [], error: null }] },
+      fetchImpl: async (url: string) => {
+        if (String(url).includes("pinata.cloud")) return pinataResponse(false);
+        return { ok: true, json: async () => ({ thumbnailUrl: "https://new.example/thumb.jpg" }) };
+      },
+    });
+    const deferred: (() => Promise<void>)[] = [];
+
+    const [result] = await resolveThumbnails([video()], (work) => deferred.push(work));
+
+    expect(result.thumbnailUrl).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(deferred).toHaveLength(1);
+
+    await deferred[0]();
+    expect(String(fetchSpy.mock.calls[0][0])).toContain("pinata.cloud");
+    const pending = calls.find((c) => c.table === "video_thumbnails" && c.method === "upsert");
+    expect(pending?.args[0]).toMatchObject({ cid: "bafybeigabc123", status: "pending", attempts: 1 });
+  });
+
   it("stops retrying once attempts reach the cap", async () => {
     const { resolveThumbnails, fetchSpy } = await loadResolver({
       supabase: {
