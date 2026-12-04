@@ -57,7 +57,7 @@ export const swaggerDocument = {
     '/api/leaderboard': {
       get: createEndpoint({
         tags: ['V1 Legacy'],
-        summary: 'Fetch and store leaderboard data',
+        summary: 'Recompute and store leaderboard data (requires CRON_SECRET)',
         parameters: [{
           in: 'query',
           name: 'community',
@@ -68,7 +68,7 @@ export const swaggerDocument = {
       }),
       post: createEndpoint({
         tags: ['V1 Legacy'],
-        summary: 'Fetch and store leaderboard data for a community'
+        summary: 'Recompute and store leaderboard data for a community (requires CRON_SECRET)'
       })
     },
 
