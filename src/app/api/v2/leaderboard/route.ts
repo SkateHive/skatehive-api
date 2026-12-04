@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getLeaderboard } from '@/app/utils/supabase/getLeaderboard';
+import { cdnCacheHeaders } from '@/lib/cdn-cache';
 
 export async function GET() {
     console.log("Fetching LEADERBOARD data...");
@@ -7,7 +8,7 @@ export async function GET() {
         const data = await getLeaderboard();
         return NextResponse.json(data, {
             headers: {
-                'Cache-Control': 'public, max-age=0, must-revalidate', 'CDN-Cache-Control': 's-maxage=500, stale-while-revalidate=300', 'Vercel-CDN-Cache-Control': 's-maxage=500, stale-while-revalidate=300'
+                ...cdnCacheHeaders(500, 86_400)
             }
         });
     } catch (error) {

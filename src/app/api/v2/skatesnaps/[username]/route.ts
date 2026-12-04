@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HAFSQL_Database } from '@/lib/hafsql_database';
 import { normalizePost } from '../../feed/helpers';
 import { dealiasSoftPosts } from '@/lib/soft-posts';
+import { listCacheHeaders } from '@/lib/cdn-cache';
 
 const db = new HAFSQL_Database();
 
@@ -171,7 +172,7 @@ OFFSET ${offset};
             {
                 status: 200,
                 headers: {
-                    'Cache-Control': 'public, max-age=0, must-revalidate', 'CDN-Cache-Control': 's-maxage=300, stale-while-revalidate=150', 'Vercel-CDN-Cache-Control': 's-maxage=300, stale-while-revalidate=150'
+                    ...listCacheHeaders(page)
                 }
             }
         );

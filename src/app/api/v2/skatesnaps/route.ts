@@ -8,6 +8,7 @@
   import { NextRequest, NextResponse } from 'next/server';
   import { HAFSQL_Database } from '@/lib/hafsql_database';
   import { dealiasSoftPosts } from '@/lib/soft-posts';
+  import { listCacheHeaders } from '@/lib/cdn-cache';
   const db = new HAFSQL_Database();
   
   const DEFAULT_PAGE = Number(process.env.DEFAULT_PAGE) || 1;
@@ -163,7 +164,7 @@
         }, 
         { status: 200,
           headers: {
-              'Cache-Control': 'public, max-age=0, must-revalidate', 'CDN-Cache-Control': 's-maxage=300, stale-while-revalidate=150', 'Vercel-CDN-Cache-Control': 's-maxage=300, stale-while-revalidate=150'
+              ...listCacheHeaders(page)
           } }
       );
     } catch (error) {
