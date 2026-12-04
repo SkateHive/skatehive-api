@@ -11,6 +11,7 @@ import { HAFSQL_Database } from '@/lib/hafsql_database';
  * `created` (~300k pages for page 1, ~3.5 s on a cold DB). The container prefix
  * is checked with left() on purpose: with LIKE the planner trusts a 1-row
  * estimate and scans all ~190k peak.snaps replies instead.
+ * HAFSQL's tags column keeps only the first 12 tags: a snap with hive-173115 after the 12th is missed (clients put it first; 0 of 30,918 diverge).
  * The total comes from a window count over the same rows, so no second query.
  */
 export async function fetchFeedRows(
@@ -49,7 +50,7 @@ export async function fetchFeedRows(
       c.curator_payout_value, c.beneficiary_payout_value, c.total_rshares, c.net_rshares, c.total_vote_weight,
       c.beneficiaries, c.max_accepted_payout, c.percent_hbd, c.allow_votes, c.allow_curation_rewards, c.deleted,
       (
-        SELECT COUNT(*)
+        SELECT COUNT(*)::int
         FROM comments ch
         WHERE ch.parent_author = c.author
           AND ch.parent_permlink = c.permlink

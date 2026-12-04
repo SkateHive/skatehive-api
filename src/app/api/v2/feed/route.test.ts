@@ -51,6 +51,8 @@ describe("GET /api/v2/feed", () => {
     expect(pageCte).toMatch(/c\.tags @> @tags::jsonb/);
     expect(pageCte).toMatch(/COUNT\(\*\) OVER \(\)/);
     expect(pageCte).not.toMatch(/LIKE/);
+    // pg returns COUNT (bigint) as text; clients do children + 1.
+    expect(sql).toMatch(/SELECT COUNT\(\*\)::int\s+FROM comments ch/);
     expect(main!.inputs).toEqual(
       expect.arrayContaining([
         { name: "limit", value: 10 },
