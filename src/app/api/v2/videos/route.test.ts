@@ -64,6 +64,7 @@ describe("GET /api/v2/videos", () => {
     expect(body.pagination).toMatchObject({ currentPage: 8, limit: 20, hasNextPage: true, nextPage: 9 });
     expect(decodeVideoCursor(body.pagination.nextCursor)).toEqual({
       created: post(29).created.toISOString(),
+      author: "tonyhawk",
       permlink: "snap-29",
     });
   });

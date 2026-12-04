@@ -33,17 +33,19 @@ describe("buildVideoPostsQuery", () => {
 
 describe("video cursor", () => {
   it("round-trips created + permlink and accepts the Date pg returns", () => {
-    const raw = encodeVideoCursor({ created: new Date("2026-09-01T12:34:56Z"), permlink: "snap-abc" });
-    expect(decodeVideoCursor(raw)).toEqual({ created: "2026-09-01T12:34:56.000Z", permlink: "snap-abc" });
+    const raw = encodeVideoCursor({ created: new Date("2026-09-01T12:34:56Z"), author: "tonyhawk", permlink: "snap-abc" });
+    expect(decodeVideoCursor(raw)).toEqual({ created: "2026-09-01T12:34:56.000Z", author: "tonyhawk", permlink: "snap-abc" });
   });
 
   it("rejects anything it did not issue", () => {
     const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
     expect(decodeVideoCursor("not-base64-json")).toBeNull();
     expect(decodeVideoCursor(enc({ created: "2026-09-01", permlink: "x" }))).toBeNull();
-    expect(decodeVideoCursor(enc(["not a date", "x"]))).toBeNull();
-    expect(decodeVideoCursor(enc(["2026-09-01T00:00:00Z", ""]))).toBeNull();
-    expect(decodeVideoCursor(enc(["2026-09-01T00:00:00Z", 5]))).toBeNull();
+    expect(decodeVideoCursor(enc(["not a date", "a", "x"]))).toBeNull();
+    expect(decodeVideoCursor(enc(["2026-09-01T00:00:00", "a", "x"]))).toBeNull(); // no zone: ambiguous instant
+    expect(decodeVideoCursor(enc(["2026-09-01T00:00:00Z", "x"]))).toBeNull(); // old 2-field format
+    expect(decodeVideoCursor(enc(["2026-09-01T00:00:00Z", "a", ""]))).toBeNull();
+    expect(decodeVideoCursor(enc(["2026-09-01T00:00:00Z", "a", 5]))).toBeNull();
   });
 
   it("adds the keyset condition and binds its params only when a cursor is given", () => {
@@ -51,9 +53,9 @@ describe("video cursor", () => {
     expect(plain.query).not.toContain("@cursor_created");
     expect(paramMap(plain.params)).not.toHaveProperty("cursor_created");
 
-    const withCursor = buildVideoPostsQuery("hive-173115", "", "", 30, 0, { created: "2026-09-01T00:00:00.000Z", permlink: "p" });
-    expect(withCursor.query).toContain("(c.created, c.permlink) < (@cursor_created, @cursor_permlink)");
-    expect(paramMap(withCursor.params)).toMatchObject({ cursor_created: "2026-09-01T00:00:00.000Z", cursor_permlink: "p" });
+    const withCursor = buildVideoPostsQuery("hive-173115", "", "", 30, 0, { created: "2026-09-01T00:00:00.000Z", author: "a", permlink: "p" });
+    expect(withCursor.query).toContain("(c.created, c.author, c.permlink) < (@cursor_created::timestamptz, @cursor_author, @cursor_permlink)");
+    expect(paramMap(withCursor.params)).toMatchObject({ cursor_created: "2026-09-01T00:00:00.000Z", cursor_author: "a", cursor_permlink: "p" });
   });
 
   it("picks the page before reading votes", () => {

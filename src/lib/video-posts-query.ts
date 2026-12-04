@@ -1,21 +1,26 @@
-/** Position after the last post of a page: its created time and permlink. */
-export type VideoCursor = { created: string; permlink: string };
+/**
+ * Position after the last post of a page. (created, author, permlink) is
+ * unique: a permlink is unique only per author.
+ */
+export type VideoCursor = { created: string; author: string; permlink: string };
 
-// Opaque to clients: base64url of [created ISO, permlink].
-export function encodeVideoCursor(post: { created: Date | string; permlink: string }): string {
+// Opaque to clients: base64url of [created ISO, author, permlink].
+export function encodeVideoCursor(post: { created: Date | string; author: string; permlink: string }): string {
   const created = new Date(post.created).toISOString();
-  return Buffer.from(JSON.stringify([created, post.permlink])).toString('base64url');
+  return Buffer.from(JSON.stringify([created, post.author, post.permlink])).toString('base64url');
 }
 
 /** Returns null for anything that is not a cursor we issued. */
 export function decodeVideoCursor(raw: string): VideoCursor | null {
   try {
     const value = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
-    if (!Array.isArray(value) || value.length !== 2) return null;
-    const [created, permlink] = value;
-    if (typeof created !== 'string' || typeof permlink !== 'string') return null;
-    if (!permlink || permlink.length > 256 || Number.isNaN(Date.parse(created))) return null;
-    return { created, permlink };
+    if (!Array.isArray(value) || value.length !== 3) return null;
+    const [created, author, permlink] = value;
+    if (typeof created !== 'string' || typeof author !== 'string' || typeof permlink !== 'string') return null;
+    if (!author || author.length > 16 || !permlink || permlink.length > 256) return null;
+    // Only a full ISO instant with Z: compared as timestamptz, it means the same moment on any server timezone.
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(created) || Number.isNaN(Date.parse(created))) return null;
+    return { created, author, permlink };
   } catch {
     return null;
   }
@@ -69,8 +74,8 @@ export function buildVideoPostsQuery(
         )
         AND c.deleted = false
         AND (@author = '' OR c.author = @author)
-        ${cursor ? 'AND (c.created, c.permlink) < (@cursor_created, @cursor_permlink)' : ''}
-      ORDER BY c.created DESC, c.permlink DESC
+        ${cursor ? 'AND (c.created, c.author, c.permlink) < (@cursor_created::timestamptz, @cursor_author, @cursor_permlink)' : ''}
+      ORDER BY c.created DESC, c.author DESC, c.permlink DESC
       LIMIT @limit
       OFFSET @offset
     )
@@ -99,7 +104,7 @@ export function buildVideoPostsQuery(
         '[]'
       ) AS votes
     FROM page p
-    ORDER BY p.created DESC, p.permlink DESC;
+    ORDER BY p.created DESC, p.author DESC, p.permlink DESC;
   `;
 
   const params = [
@@ -113,6 +118,7 @@ export function buildVideoPostsQuery(
   if (cursor) {
     params.push(
       { name: 'cursor_created', value: cursor.created },
+      { name: 'cursor_author', value: cursor.author },
       { name: 'cursor_permlink', value: cursor.permlink },
     );
   }

@@ -69,10 +69,10 @@ async function getThumbnailRow(cid: string): Promise<ThumbnailRow | null> {
   return (data?.[0] as ThumbnailRow) || null;
 }
 
-async function markReady(cid: string, thumbnailUrl: string): Promise<void> {
+async function markReady(cid: string, thumbnailUrl: string, source = "transcoder"): Promise<void> {
   if (!supabaseAdmin) return;
   await supabaseAdmin.from("video_thumbnails").upsert(
-    { cid, thumbnail_url: thumbnailUrl, status: "ready", source: "transcoder", updated_at: new Date().toISOString() },
+    { cid, thumbnail_url: thumbnailUrl, status: "ready", source, updated_at: new Date().toISOString() },
     { onConflict: "cid" }
   );
 }
@@ -233,7 +233,11 @@ export async function resolveThumbnails(
 
   if (defer && deferred.length > 0) {
     defer(async () => {
-      await Promise.all(deferred.map(({ cid, row }) => generateThumbnail(cid, row)));
+      await Promise.all(deferred.map(async ({ cid, row }) => {
+        const url = await generateThumbnail(cid, row);
+        // Persisted so other instances answer it from video_thumbnails on the first try.
+        if (url) await markReady(cid, url, "pinata");
+      }));
     });
   }
 
