@@ -97,8 +97,6 @@ test_endpoint "GET" "/api/ethHelpers?address=$ETH_ADDRESS&method=skatehiveNFTBal
 echo "📊 LEGACY ENDPOINTS"
 echo "==================="
 test_endpoint "GET" "/api/skatehive" "Legacy Skatehive Data"
-test_endpoint "GET" "/api/leaderboard" "Legacy Leaderboard"
-test_endpoint "GET" "/api/leaderboard?community=$COMMUNITY" "Community Leaderboard"
 
 echo "🔄 V1 ENDPOINTS"
 echo "==============="

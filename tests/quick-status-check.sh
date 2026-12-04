@@ -29,7 +29,6 @@ check_status() {
 echo "V1 LEGACY ENDPOINTS:"
 check_status "/api/skatehive" "Skatehive leaderboard"
 check_status "/api/ethHelpers?address=0x742d35Cc6634C0532925a3b8D162Be00C9B2A26F&method=balance" "ETH balance"
-check_status "/api/leaderboard" "Leaderboard data"
 check_status "/api/v1/profile/web3warrior" "V1 user profile"
 check_status "/api/v1/feed" "V1 feed"
 check_status "/api/v1/comments" "V1 comments"

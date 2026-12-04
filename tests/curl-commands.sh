@@ -15,10 +15,6 @@ curl -s "$BASE_URL/api/skatehive" | jq
 curl -s "$BASE_URL/api/ethHelpers?address=0x742d35Cc6634C0532925a3b8D162Be00C9B2A26F&method=balance" | jq
 curl -s "$BASE_URL/api/ethHelpers?address=0x742d35Cc6634C0532925a3b8D162Be00C9B2A26F&method=votes" | jq
 
-# Leaderboard endpoints
-curl -s "$BASE_URL/api/leaderboard" | jq
-curl -s "$BASE_URL/api/leaderboard?community=hive-173115" | jq
-
 # ===============================
 # V2 CORE ENDPOINTS  
 # ===============================

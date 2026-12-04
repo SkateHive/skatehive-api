@@ -9,16 +9,22 @@
 
 Legacy endpoint for fetching and storing leaderboard data for the Skatehive community. This endpoint triggers data aggregation from Hive and Ethereum blockchains and stores it in the Supabase database.
 
+## Authentication
+
+Each call recomputes the whole leaderboard (about 2 minutes) and writes to Supabase, so both methods require the cron secret: `Authorization: Bearer $CRON_SECRET` or `x-cron-secret: $CRON_SECRET`. Without it the route returns 401 (500 if the server has no `CRON_SECRET`). Scheduled recomputes run off-Vercel; see `scripts/MACMINI-LEADERBOARD-WORKER.md`. To read the leaderboard, use `GET /api/v2/leaderboard`.
+
 ## Request Examples
 
 ### GET Request
 
 ```bash
-# Basic leaderboard data fetch
-curl -X GET "http://localhost:3000/api/leaderboard"
+# Recompute the leaderboard
+curl -X GET "http://localhost:3000/api/leaderboard" \
+  -H "Authorization: Bearer $CRON_SECRET"
 
 # With community filter
-curl -X GET "http://localhost:3000/api/leaderboard?community=skatehive"
+curl -X GET "http://localhost:3000/api/leaderboard?community=skatehive" \
+  -H "Authorization: Bearer $CRON_SECRET"
 ```
 
 ### POST Request
@@ -26,6 +32,7 @@ curl -X GET "http://localhost:3000/api/leaderboard?community=skatehive"
 ```bash
 # Trigger data update for specific community
 curl -X POST "http://localhost:3000/api/leaderboard" \
+  -H "Authorization: Bearer $CRON_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"community": "skatehive"}'
 ```
@@ -64,6 +71,7 @@ curl -X POST "http://localhost:3000/api/leaderboard" \
 
 - **200 OK**: Data successfully fetched and stored
 - **400 Bad Request**: Missing required parameters (POST)
+- **401 Unauthorized**: Missing or wrong cron secret
 - **500 Internal Server Error**: Data fetch or storage failed
 
 ## 🏋️ Skatehive Point System

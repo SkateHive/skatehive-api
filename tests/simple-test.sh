@@ -50,7 +50,6 @@ test_ep "/api/v2/skatespots" "Skate Spots"
 echo ""
 echo "V1 LEGACY ENDPOINTS:"
 test_ep "/api/skatehive" "Skatehive Data"
-test_ep "/api/leaderboard" "Legacy Leaderboard"
 test_ep "/api/ethHelpers?address=0x742d35Cc6634C0532925a3b8D162Be00C9B2A26F&method=balance" "ETH Helpers"
 
 echo ""

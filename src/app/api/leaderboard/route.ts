@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchAndStoreAllData } from '@/app/utils/dataManager';
 import { logWithColor } from '@/app/utils/hive/hiveUtils';
+import { checkCronAuth } from '@/app/utils/cronAuth';
+
+// Each call recomputes the whole leaderboard (~2 min) and writes to Supabase,
+// so it is admin-only. Normal recomputes run off-Vercel (scripts/MACMINI-LEADERBOARD-WORKER.md).
 
 export async function GET(request: NextRequest) {
+    const unauthorized = checkCronAuth(request);
+    if (unauthorized) return unauthorized;
+
     try {
         // Get community from URL parameters if needed
         const { searchParams } = new URL(request.url);
@@ -26,6 +33,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+    const unauthorized = checkCronAuth(request);
+    if (unauthorized) return unauthorized;
+
     try {
         const body = await request.json();
         const { community } = body;
