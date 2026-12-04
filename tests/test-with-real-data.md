@@ -67,9 +67,6 @@ curl -s "http://localhost:3000/api/skatehive" | jq
 
 # V2 leaderboard  
 curl -s "http://localhost:3000/api/v2/leaderboard" | jq
-
-# Community leaderboard
-curl -s "http://localhost:3000/api/leaderboard?community=hive-173115" | jq
 ```
 
 ### Quick Status Check

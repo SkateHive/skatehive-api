@@ -24,6 +24,14 @@ describe("legacy /api/leaderboard recompute", () => {
     expect(fetchAndStoreAllData).not.toHaveBeenCalled();
   });
 
+  it("checks the secret before reading the POST body", async () => {
+    const empty = new NextRequest(url, { method: "POST" });
+    const noCommunity = new NextRequest(url, { method: "POST", body: "{}" });
+    expect((await POST(empty)).status).toBe(401);
+    expect((await POST(noCommunity)).status).toBe(401);
+    expect(fetchAndStoreAllData).not.toHaveBeenCalled();
+  });
+
   it("rejects a wrong secret", async () => {
     const res = await GET(new NextRequest(url, { headers: { authorization: "Bearer nope" } }));
     expect(res.status).toBe(401);

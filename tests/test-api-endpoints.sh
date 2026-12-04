@@ -52,12 +52,6 @@ test_endpoint "GET" "/api/ethHelpers?address=0x742d35Cc6634C0532925a3b8D162Be00C
 
 test_endpoint "GET" "/api/ethHelpers?address=0x742d35Cc6634C0532925a3b8D162Be00C9B2A26F&method=skatehiveNFTBalance" "Get Skatehive NFT balance"
 
-test_endpoint "GET" "/api/leaderboard" "Fetch and store leaderboard data"
-
-test_endpoint "GET" "/api/leaderboard?community=hive-173115" "Fetch leaderboard for specific community"
-
-test_endpoint "POST" "/api/leaderboard" "Store leaderboard data via POST"
-
 # V1 Profile endpoints
 test_endpoint "GET" "/api/v1/profile/web3warrior" "Get V1 user profile"
 
