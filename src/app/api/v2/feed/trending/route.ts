@@ -3,6 +3,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { HAFSQL_Database } from '@/lib/hafsql_database';
+import { listCacheHeaders } from '@/lib/cdn-cache';
 
 const db = new HAFSQL_Database();
 
@@ -153,7 +154,7 @@ export async function GET(request: NextRequest) {
       {
         status: 200,
         headers: {
-          'Cache-Control': 'public, max-age=0, must-revalidate', 'CDN-Cache-Control': 's-maxage=300, stale-while-revalidate=86400', 'Vercel-CDN-Cache-Control': 's-maxage=300, stale-while-revalidate=86400'
+          ...listCacheHeaders(page)
         }
       }
     );
