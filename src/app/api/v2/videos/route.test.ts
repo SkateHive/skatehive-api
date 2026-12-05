@@ -43,7 +43,7 @@ const param = (name: string) => Object.fromEntries(queries[0].inputs.map((p) => 
 async function get(qs: string) {
   const { GET } = await import("./route");
   const res = await GET(new NextRequest(`http://localhost/api/v2/videos?${qs}`));
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, headers: res.headers, body: await res.json() };
 }
 
 describe("GET /api/v2/videos", () => {
@@ -94,5 +94,18 @@ describe("GET /api/v2/videos", () => {
     await get("page=1&limit=7");
     const { after } = await import("next/server");
     expect(resolveThumbnails).toHaveBeenLastCalledWith(expect.any(Array), after);
+  });
+
+  it("caches page 1 for a day stale, later and cursor pages for an hour, errors never", async () => {
+    rowsToReturn = [post(1)];
+    const cdn = async (qs: string) => (await get(qs)).headers.get("CDN-Cache-Control");
+
+    expect(await cdn("page=1&limit=11")).toBe("s-maxage=300, stale-while-revalidate=86400");
+    expect(await cdn("page=2&limit=11")).toBe("s-maxage=300, stale-while-revalidate=3600");
+    expect(await cdn(`cursor=${encodeVideoCursor(post(0))}&limit=11`)).toBe("s-maxage=300, stale-while-revalidate=3600");
+
+    const bad = await get("cursor=garbage");
+    expect(bad.headers.get("Cache-Control")).toBe("no-store");
+    expect(bad.headers.get("CDN-Cache-Control")).toBeNull();
   });
 });
