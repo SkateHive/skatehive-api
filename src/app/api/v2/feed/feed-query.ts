@@ -22,10 +22,7 @@ export async function fetchFeedRows(
   offset: number,
   author?: string
 ): Promise<{ total: number; rows: any[]; headers: string[] }> {
-  const query = `
-    WITH page AS (
-      SELECT c.author, c.permlink, c.created, COUNT(*) OVER () AS total
-      FROM hafsql.comments_table c
+  const where = `
       WHERE
         (
           (
@@ -36,7 +33,12 @@ export async function fetchFeedRows(
           OR c.parent_permlink = @parent_permlink
         )
         ${author ? 'AND c.author = @author' : ''}
-        AND c.deleted = false
+        AND c.deleted = false`;
+  const query = `
+    WITH page AS (
+      SELECT c.author, c.permlink, c.created, COUNT(*) OVER () AS total
+      FROM hafsql.comments_table c
+      ${where}
       ORDER BY c.created DESC
       LIMIT @limit
       OFFSET @offset
@@ -85,15 +87,22 @@ export async function fetchFeedRows(
   const label = `HAFSQL Feed Query [${Date.now()}]`;
   console.time(label);
   try {
-    const { rows, headers } = await hafDb.executeQuery(query, [
+    const filters = [
       { name: 'tags', value: JSON.stringify([community]) },
       { name: 'parent_permlink', value: parentPermlink },
+      ...(author ? [{ name: 'author', value: author }] : []),
+    ];
+    const { rows, headers } = await hafDb.executeQuery(query, [
+      ...filters,
       { name: 'limit', value: limit },
       { name: 'offset', value: offset },
-      ...(author ? [{ name: 'author', value: author }] : []),
     ]);
-    // shortcut: a page past the end has no row to carry the total, so it reports 0.
-    const total = rows.length ? parseInt(rows[0].total, 10) : 0;
+    let total = rows.length ? parseInt(rows[0].total, 10) : 0;
+    // A page past the end has no row to carry the total; count separately (rare) so it stays true.
+    if (!rows.length && offset > 0) {
+      const counted = await hafDb.executeQuery(`SELECT COUNT(*)::int AS total FROM hafsql.comments_table c ${where}`, filters);
+      total = counted.rows[0]?.total ?? 0;
+    }
     return { total, rows: rows.map(({ total: _total, ...row }) => row), headers };
   } finally {
     console.timeEnd(label);
