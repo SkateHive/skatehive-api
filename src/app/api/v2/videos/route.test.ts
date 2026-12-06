@@ -43,7 +43,7 @@ const param = (name: string) => Object.fromEntries(queries[0].inputs.map((p) => 
 async function get(qs: string) {
   const { GET } = await import("./route");
   const res = await GET(new NextRequest(`http://localhost/api/v2/videos?${qs}`));
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, body: await res.json(), cacheControl: res.headers.get("Cache-Control") };
 }
 
 describe("GET /api/v2/videos", () => {
@@ -87,6 +87,23 @@ describe("GET /api/v2/videos", () => {
     expect(status).toBe(400);
     expect(queries).toHaveLength(0);
     expect(body).toMatchObject({ success: false, data: [] });
+  });
+
+  it("rejects a present but empty cursor instead of serving page 1 for every page", async () => {
+    const { status } = await get("cursor=&page=2");
+    expect(status).toBe(400);
+    expect(queries).toHaveLength(0);
+  });
+
+  it("caches a page with a pending cover only briefly", async () => {
+    rowsToReturn = [post(200)];
+    resolveThumbnails.mockImplementationOnce(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: null })));
+    const pending = await get("page=1&limit=9");
+    expect(pending.cacheControl).toBe("s-maxage=10, stale-while-revalidate=10");
+
+    resolveThumbnails.mockImplementationOnce(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: "https://x/c.jpg" })));
+    const ready = await get("page=1&limit=11");
+    expect(ready.cacheControl).toBe("s-maxage=60, stale-while-revalidate=30");
   });
 
   it("hands cover generation to after() instead of awaiting it", async () => {

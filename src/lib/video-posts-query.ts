@@ -20,6 +20,8 @@ export function decodeVideoCursor(raw: string): VideoCursor | null {
     if (!author || author.length > 16 || !permlink || permlink.length > 256) return null;
     // Only a full ISO instant with Z: compared as timestamptz, it means the same moment on any server timezone.
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(created) || Number.isNaN(Date.parse(created))) return null;
+    // Date.parse rolls 2026-02-30 over to March; Postgres rejects it (500), so the calendar date must round-trip.
+    if (new Date(created).toISOString().slice(0, 10) !== created.slice(0, 10)) return null;
     return { created, author, permlink };
   } catch {
     return null;
