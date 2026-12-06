@@ -49,6 +49,7 @@ describe("video cursor", () => {
     expect(decodeVideoCursor(enc(["2026-02-30T12:00:00Z", "a", "x"]))).toBeNull(); // rolls over in Date.parse, 500 in Postgres
     expect(decodeVideoCursor(enc(["2026-04-31T12:00:00.123Z", "a", "x"]))).toBeNull();
     expect(decodeVideoCursor(enc(["2028-02-29T12:00:00.123Z", "a", "x"]))).not.toBeNull(); // leap day is real
+    expect(decodeVideoCursor(enc(["0000-01-01T00:00:00Z", "a", "x"]))).toBeNull(); // no year 0 in Postgres
   });
 
   it("adds the keyset condition and binds its params only when a cursor is given", () => {

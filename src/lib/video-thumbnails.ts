@@ -195,10 +195,13 @@ async function generateThumbnail(cid: string, row: ThumbnailRow | null): Promise
  * Pinata answers already cached in memory); the Pinata call and transcoder
  * queueing for the rest are handed to `defer` (the route passes Next's
  * after()) and those videos come back with a null thumbnail this time.
+ * `onFirstLookup` is called when one of them was never looked up (no
+ * video_thumbnails row): its Pinata cover may be ready within seconds.
  */
 export async function resolveThumbnails(
   videos: VideoEntry[],
   defer?: (work: () => Promise<void>) => void,
+  onFirstLookup?: () => void,
 ): Promise<VideoEntry[]> {
   const result = [...videos];
   const missing = result
@@ -223,7 +226,10 @@ export async function resolveThumbnails(
         const cached = pinataCache.get(cid);
         const cachedUrl = cached && Date.now() - cached.timestamp < PINATA_CACHE_TTL ? cached.url : null;
         resolved.set(cid, cachedUrl);
-        if (!cachedUrl) deferred.push({ cid, row });
+        if (!cachedUrl) {
+          deferred.push({ cid, row });
+          if (!row) onFirstLookup?.();
+        }
         return;
       }
 

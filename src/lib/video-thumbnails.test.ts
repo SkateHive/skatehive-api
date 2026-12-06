@@ -205,4 +205,25 @@ describe("resolveThumbnails", () => {
     expect(result.thumbnailUrl).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1); // Pinata only
   });
+  it("flags a first lookup (no row) but not a cover that already failed", async () => {
+    const neverSeen = await loadResolver({
+      supabase: { video_thumbnails: [{ data: [], error: null }] },
+      fetchImpl: async () => pinataResponse(false),
+    });
+    const first = vi.fn();
+    await neverSeen.resolveThumbnails([video()], () => {}, first);
+    expect(first).toHaveBeenCalled();
+
+    const exhausted = await loadResolver({
+      supabase: {
+        video_thumbnails: [
+          { data: [{ cid: "bafybeigabc123", thumbnail_url: null, status: "failed", attempts: 3, updated_at: new Date(0).toISOString() }], error: null },
+        ],
+      },
+      fetchImpl: async () => pinataResponse(false),
+    });
+    const again = vi.fn();
+    await exhausted.resolveThumbnails([video()], () => {}, again);
+    expect(again).not.toHaveBeenCalled();
+  });
 });

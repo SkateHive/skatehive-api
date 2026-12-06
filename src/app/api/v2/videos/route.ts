@@ -13,7 +13,8 @@ import { normalizeHafVotes } from '@/app/api/v2/feed/helpers';
 
 const hafDb = new HAFSQL_Database();
 
-type VideoPage = { videos: VideoEntry[]; hasMore: boolean; nextCursor: string | null };
+// pendingCover: a cover is being looked up for the first time (see resolveThumbnails).
+type VideoPage = { videos: VideoEntry[]; hasMore: boolean; nextCursor: string | null; pendingCover: boolean };
 
 // Short TTL so new posts appear quickly (60s vs feed's 5min)
 const cache: Map<string, { data: VideoPage; timestamp: number; ttl: number }> = new Map();
@@ -56,12 +57,11 @@ async function fetchVideos(
 
   // Resolve thumbnails: metadata/body (already set) -> our cache -> Pinata -> transcoder.
   // Pinata and the transcoder run after the response is sent.
-  const resolvedVideos = await resolveThumbnails(videos, after);
+  let pendingCover = false;
+  const resolvedVideos = await resolveThumbnails(videos, after, () => { pendingCover = true; });
 
-  return { videos: resolvedVideos, hasMore, nextCursor: hasMore ? encodeVideoCursor(last) : null };
+  return { videos: resolvedVideos, hasMore, nextCursor: hasMore ? encodeVideoCursor(last) : null, pendingCover };
 }
-
-const hasPendingCover = (page: VideoPage) => page.videos.some((v) => !v.thumbnailUrl);
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
     } else {
       console.log(`[videos] cache miss: ${cacheKey}`);
       result = await fetchVideos(community, PARENT_PERMLINK, author, limit, page, cursor);
-      cache.set(cacheKey, { data: result, timestamp: Date.now(), ttl: hasPendingCover(result) ? PENDING_COVER_TTL : CACHE_TTL });
+      cache.set(cacheKey, { data: result, timestamp: Date.now(), ttl: result.pendingCover ? PENDING_COVER_TTL : CACHE_TTL });
     }
 
     return NextResponse.json({
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         // Short edge cache: 60s serve, 30s stale-while-revalidate; 10s while a cover is pending
-        'Cache-Control': hasPendingCover(result)
+        'Cache-Control': result.pendingCover
           ? 's-maxage=10, stale-while-revalidate=10'
           : 's-maxage=60, stale-while-revalidate=30',
       },

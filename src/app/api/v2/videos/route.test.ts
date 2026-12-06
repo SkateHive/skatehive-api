@@ -15,7 +15,7 @@ vi.mock("@/lib/hafsql_database", () => ({
     }
   },
 }));
-const resolveThumbnails = vi.fn(async (videos: unknown[], _defer?: unknown) => videos);
+const resolveThumbnails = vi.fn(async (videos: unknown[], _defer?: unknown, _onFirstLookup?: () => void) => videos);
 vi.mock("@/lib/video-thumbnails", () => ({ resolveThumbnails }));
 // Real after() needs a request scope that calling GET() directly lacks.
 vi.mock("next/server", async (importOriginal) => ({
@@ -97,11 +97,15 @@ describe("GET /api/v2/videos", () => {
 
   it("caches a page with a pending cover only briefly", async () => {
     rowsToReturn = [post(200)];
-    resolveThumbnails.mockImplementationOnce(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: null })));
+    resolveThumbnails.mockImplementationOnce(async (videos: any[], _defer?: unknown, onFirstLookup?: () => void) => {
+      onFirstLookup?.();
+      return videos.map((v) => ({ ...v, thumbnailUrl: null }));
+    });
     const pending = await get("page=1&limit=9");
     expect(pending.cacheControl).toBe("s-maxage=10, stale-while-revalidate=10");
 
-    resolveThumbnails.mockImplementationOnce(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: "https://x/c.jpg" })));
+    // No cover and none coming soon (e.g. the transcoder gave up): the normal window.
+    resolveThumbnails.mockImplementationOnce(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: null })));
     const ready = await get("page=1&limit=11");
     expect(ready.cacheControl).toBe("s-maxage=60, stale-while-revalidate=30");
   });
@@ -110,6 +114,6 @@ describe("GET /api/v2/videos", () => {
     rowsToReturn = [post(100)];
     await get("page=1&limit=7");
     const { after } = await import("next/server");
-    expect(resolveThumbnails).toHaveBeenLastCalledWith(expect.any(Array), after);
+    expect(resolveThumbnails).toHaveBeenLastCalledWith(expect.any(Array), after, expect.any(Function));
   });
 });
