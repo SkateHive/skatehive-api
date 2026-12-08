@@ -10,6 +10,7 @@ import {
   type VideoCursor,
 } from '@/lib/video-posts-query';
 import { normalizeHafVotes } from '@/app/api/v2/feed/helpers';
+import { cdnCacheHeaders, listCacheHeaders } from '@/lib/cdn-cache';
 
 const hafDb = new HAFSQL_Database();
 
@@ -30,6 +31,9 @@ function cleanupCache() {
     }
   }
 }
+
+// Errors must not be cached by the CDN.
+const NO_STORE = { 'Cache-Control': 'no-store' };
 
 const PARENT_PERMLINK = process.env.PARENT_PERMLINK || '';
 
@@ -77,7 +81,7 @@ export async function GET(request: NextRequest) {
   if (rawCursor !== null && !cursor) {
     return NextResponse.json(
       { success: false, error: 'Invalid cursor', data: [], pagination: emptyPagination },
-      { status: 400 },
+      { status: 400, headers: NO_STORE },
     );
   }
 
@@ -111,12 +115,8 @@ export async function GET(request: NextRequest) {
       },
     }, {
       status: 200,
-      headers: {
-        // Short edge cache: 60s serve, 30s stale-while-revalidate; 10s while a cover is pending
-        'Cache-Control': result.pendingCover
-          ? 's-maxage=10, stale-while-revalidate=10'
-          : 's-maxage=60, stale-while-revalidate=30',
-      },
+      // A pending cover gets 10 s so it shows up soon; a cursor page is never page 1, so it gets the shorter stale window.
+      headers: result.pendingCover ? cdnCacheHeaders(10, 10) : listCacheHeaders(cursor ? 2 : page),
     });
 
   } catch (error) {
@@ -125,6 +125,6 @@ export async function GET(request: NextRequest) {
       success: false,
       data: [],
       pagination: emptyPagination,
-    }, { status: 500 });
+    }, { status: 500, headers: NO_STORE });
   }
 }
