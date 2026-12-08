@@ -205,7 +205,7 @@ describe("resolveThumbnails", () => {
     expect(result.thumbnailUrl).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1); // Pinata only
   });
-  it("flags a first lookup (no row) but not a cover that already failed", async () => {
+  it("flags a first lookup (no row) but not a failed cover or a failed lookup", async () => {
     const neverSeen = await loadResolver({
       supabase: { video_thumbnails: [{ data: [], error: null }] },
       fetchImpl: async () => pinataResponse(false),
@@ -225,5 +225,13 @@ describe("resolveThumbnails", () => {
     const again = vi.fn();
     await exhausted.resolveThumbnails([video()], () => {}, again);
     expect(again).not.toHaveBeenCalled();
+
+    const outage = await loadResolver({
+      supabase: { video_thumbnails: [{ data: null, error: { message: "fetch failed" } }] },
+      fetchImpl: async () => pinataResponse(false),
+    });
+    const down = vi.fn();
+    await outage.resolveThumbnails([video()], () => {}, down);
+    expect(down).not.toHaveBeenCalled();
   });
 });

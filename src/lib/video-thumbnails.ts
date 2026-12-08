@@ -59,14 +59,20 @@ async function fetchThumbnailFromPinata(hash: string): Promise<string | null> {
   }
 }
 
-async function getThumbnailRow(cid: string): Promise<ThumbnailRow | null> {
-  if (!supabaseAdmin) return null;
-  const { data } = await supabaseAdmin
+// ok is false when the lookup itself failed (no client or a Supabase error),
+// so callers can tell "no row yet" from "could not ask".
+async function lookupThumbnailRow(cid: string): Promise<{ row: ThumbnailRow | null; ok: boolean }> {
+  if (!supabaseAdmin) return { row: null, ok: false };
+  const { data, error } = await supabaseAdmin
     .from("video_thumbnails")
     .select("cid, thumbnail_url, status, attempts, updated_at")
     .eq("cid", cid)
     .limit(1);
-  return (data?.[0] as ThumbnailRow) || null;
+  return { row: (data?.[0] as ThumbnailRow) || null, ok: !error };
+}
+
+async function getThumbnailRow(cid: string): Promise<ThumbnailRow | null> {
+  return (await lookupThumbnailRow(cid)).row;
 }
 
 async function markReady(cid: string, thumbnailUrl: string, source = "transcoder"): Promise<void> {
@@ -195,8 +201,9 @@ async function generateThumbnail(cid: string, row: ThumbnailRow | null): Promise
  * Pinata answers already cached in memory); the Pinata call and transcoder
  * queueing for the rest are handed to `defer` (the route passes Next's
  * after()) and those videos come back with a null thumbnail this time.
- * `onFirstLookup` is called when one of them was never looked up (no
- * video_thumbnails row): its Pinata cover may be ready within seconds.
+ * `onFirstLookup` is called when one of them was never looked up (the
+ * video_thumbnails query answered with no row): its Pinata cover may be ready
+ * within seconds. A failed query does not count.
  */
 export async function resolveThumbnails(
   videos: VideoEntry[],
@@ -216,7 +223,7 @@ export async function resolveThumbnails(
 
   await Promise.all(
     uniqueHashes.map(async (cid) => {
-      const row = await getThumbnailRow(cid);
+      const { row, ok } = await lookupThumbnailRow(cid);
       if (row?.status === "ready" && row.thumbnail_url) {
         resolved.set(cid, row.thumbnail_url);
         return;
@@ -228,7 +235,9 @@ export async function resolveThumbnails(
         resolved.set(cid, cachedUrl);
         if (!cachedUrl) {
           deferred.push({ cid, row });
-          if (!row) onFirstLookup?.();
+          // A failed lookup is not a first lookup: during a Supabase outage every
+          // cover would look new and keep the page on the short cache.
+          if (!row && ok) onFirstLookup?.();
         }
         return;
       }
