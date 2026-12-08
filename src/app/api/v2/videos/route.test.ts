@@ -43,13 +43,14 @@ const param = (name: string) => Object.fromEntries(queries[0].inputs.map((p) => 
 async function get(qs: string) {
   const { GET } = await import("./route");
   const res = await GET(new NextRequest(`http://localhost/api/v2/videos?${qs}`));
-  return { status: res.status, body: await res.json(), cacheControl: res.headers.get("Cache-Control") };
+  return { status: res.status, headers: res.headers, body: await res.json() };
 }
 
 describe("GET /api/v2/videos", () => {
   beforeEach(() => {
     queries.length = 0;
     rowsToReturn = [];
+    resolveThumbnails.mockImplementation(async (videos: unknown[]) => videos);
   });
 
   it("reads page N with one query at its own offset", async () => {
@@ -102,12 +103,12 @@ describe("GET /api/v2/videos", () => {
       return videos.map((v) => ({ ...v, thumbnailUrl: null }));
     });
     const pending = await get("page=1&limit=9");
-    expect(pending.cacheControl).toBe("s-maxage=10, stale-while-revalidate=10");
+    expect(pending.headers.get("CDN-Cache-Control")).toBe("s-maxage=10, stale-while-revalidate=10");
 
     // No cover and none coming soon (e.g. the transcoder gave up): the normal window.
     resolveThumbnails.mockImplementationOnce(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: null })));
     const ready = await get("page=1&limit=11");
-    expect(ready.cacheControl).toBe("s-maxage=60, stale-while-revalidate=30");
+    expect(ready.headers.get("CDN-Cache-Control")).toBe("s-maxage=300, stale-while-revalidate=86400");
   });
 
   it("hands cover generation to after() instead of awaiting it", async () => {
@@ -115,5 +116,21 @@ describe("GET /api/v2/videos", () => {
     await get("page=1&limit=7");
     const { after } = await import("next/server");
     expect(resolveThumbnails).toHaveBeenLastCalledWith(expect.any(Array), after, expect.any(Function));
+  });
+
+  it("caches page 1 for a day stale, later and cursor pages for an hour, errors never", async () => {
+    rowsToReturn = [post(1)];
+    // Covers resolved: a pending cover would get the 10 s window instead. limit=13 is
+    // used by no other test, so the route's in-memory cache cannot answer for this mock.
+    resolveThumbnails.mockImplementation(async (videos: any[]) => videos.map((v) => ({ ...v, thumbnailUrl: "https://x/c.jpg" })));
+    const cdn = async (qs: string) => (await get(qs)).headers.get("CDN-Cache-Control");
+
+    expect(await cdn("page=1&limit=13")).toBe("s-maxage=300, stale-while-revalidate=86400");
+    expect(await cdn("page=2&limit=13")).toBe("s-maxage=300, stale-while-revalidate=3600");
+    expect(await cdn(`cursor=${encodeVideoCursor(post(0))}&limit=13`)).toBe("s-maxage=300, stale-while-revalidate=3600");
+
+    const bad = await get("cursor=garbage");
+    expect(bad.headers.get("Cache-Control")).toBe("no-store");
+    expect(bad.headers.get("CDN-Cache-Control")).toBeNull();
   });
 });
