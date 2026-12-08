@@ -12,7 +12,9 @@ vi.mock("@/lib/hafsql_database", () => ({
     }
     async executeQuery(sql: string, inputs: { name: string; value: unknown }[] = []) {
       queries.push({ sql, inputs });
-      if (sql.includes("COUNT(*) AS total")) return { rows: [{ total: "42" }], headers: [] };
+      if (sql.includes("WITH page AS")) {
+        return { rows: [{ total: "42", author: "a", permlink: "p", created: "2026-01-01T00:00:00Z", votes: [] }], headers: [] };
+      }
       return { rows: [], headers: [] };
     }
   },
@@ -26,6 +28,13 @@ describe("GET /api/v2/feed", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.pagination).toMatchObject({ currentPage: 2, limit: 10, total: 42, hasNextPage: true });
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).not.toHaveProperty("total");
+
+    // One query per request: the total is a window count of the page query,
+    // and nothing re-runs it in the background after the response.
+    await new Promise((r) => setTimeout(r, 10));
+    expect(queries).toHaveLength(1);
 
     const main = queries.find((q) => q.sql.includes("WITH page AS"));
     expect(main, "main query uses a page CTE").toBeTruthy();
@@ -37,10 +46,18 @@ describe("GET /api/v2/feed", () => {
     // No full-community aggregate: votes come from a per-row subquery.
     expect(sql).not.toMatch(/GROUP BY/);
     expect(sql).not.toMatch(/SIMILAR TO/);
+    // The tag filter goes through the GIN-indexed tags column, and the
+    // container prefix stays out of the index condition (see feed-query.ts).
+    expect(pageCte).toMatch(/c\.tags @> @tags::jsonb/);
+    expect(pageCte).toMatch(/COUNT\(\*\) OVER \(\)/);
+    expect(pageCte).not.toMatch(/LIKE/);
+    // pg returns COUNT (bigint) as text; clients do children + 1.
+    expect(sql).toMatch(/SELECT COUNT\(\*\)::int\s+FROM comments ch/);
     expect(main!.inputs).toEqual(
       expect.arrayContaining([
         { name: "limit", value: 10 },
         { name: "offset", value: 10 },
+        { name: "tags", value: '["hive-173115"]' },
       ])
     );
   });
