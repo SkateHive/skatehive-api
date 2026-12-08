@@ -12,6 +12,9 @@ import { HAFSQL_Database } from '@/lib/hafsql_database';
  * is checked with left() on purpose: with LIKE the planner trusts a 1-row
  * estimate and scans all ~190k peak.snaps replies instead.
  * HAFSQL's tags column keeps only the first 12 tags: a snap with hive-173115 after the 12th is missed (clients put it first; 0 of 30,918 diverge).
+ * The author filter is wrapped (`|| ''`) so it cannot use the (author, created)
+ * index: that index walks every comment of the author (19k for knowhow92,
+ * ~7 s cold), while the feed bitmap stays ~9k pages that the main feed keeps hot.
  * The total comes from a window count over the same rows, so no second query.
  */
 export async function fetchFeedRows(
@@ -32,7 +35,7 @@ export async function fetchFeedRows(
           )
           OR c.parent_permlink = @parent_permlink
         )
-        ${author ? 'AND c.author = @author' : ''}
+        ${author ? "AND c.author || '' = @author" : ''}
         AND c.deleted = false`;
   const query = `
     WITH page AS (
@@ -103,7 +106,11 @@ export async function fetchFeedRows(
       const counted = await hafDb.executeQuery(`SELECT COUNT(*)::int AS total FROM hafsql.comments_table c ${where}`, filters);
       total = counted.rows[0]?.total ?? 0;
     }
-    return { total, rows: rows.map(({ total: _total, ...row }) => row), headers };
+    return {
+      total,
+      rows: rows.map(({ total: _total, ...row }) => row),
+      headers: headers.filter(h => h !== 'total'),
+    };
   } finally {
     console.timeEnd(label);
   }
