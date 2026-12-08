@@ -59,20 +59,26 @@ async function fetchThumbnailFromPinata(hash: string): Promise<string | null> {
   }
 }
 
-async function getThumbnailRow(cid: string): Promise<ThumbnailRow | null> {
-  if (!supabaseAdmin) return null;
-  const { data } = await supabaseAdmin
+// ok is false when the lookup itself failed (no client or a Supabase error),
+// so callers can tell "no row yet" from "could not ask".
+async function lookupThumbnailRow(cid: string): Promise<{ row: ThumbnailRow | null; ok: boolean }> {
+  if (!supabaseAdmin) return { row: null, ok: false };
+  const { data, error } = await supabaseAdmin
     .from("video_thumbnails")
     .select("cid, thumbnail_url, status, attempts, updated_at")
     .eq("cid", cid)
     .limit(1);
-  return (data?.[0] as ThumbnailRow) || null;
+  return { row: (data?.[0] as ThumbnailRow) || null, ok: !error };
 }
 
-async function markReady(cid: string, thumbnailUrl: string): Promise<void> {
+async function getThumbnailRow(cid: string): Promise<ThumbnailRow | null> {
+  return (await lookupThumbnailRow(cid)).row;
+}
+
+async function markReady(cid: string, thumbnailUrl: string, source = "transcoder"): Promise<void> {
   if (!supabaseAdmin) return;
   await supabaseAdmin.from("video_thumbnails").upsert(
-    { cid, thumbnail_url: thumbnailUrl, status: "ready", source: "transcoder", updated_at: new Date().toISOString() },
+    { cid, thumbnail_url: thumbnailUrl, status: "ready", source, updated_at: new Date().toISOString() },
     { onConflict: "cid" }
   );
 }
@@ -182,7 +188,28 @@ export async function backfillThumbnail(
   return { status: "failed" };
 }
 
-export async function resolveThumbnails(videos: VideoEntry[]): Promise<VideoEntry[]> {
+// Pinata, then queue the transcoder when Pinata has no cover either.
+async function generateThumbnail(cid: string, row: ThumbnailRow | null): Promise<string | null> {
+  const pinataUrl = await fetchThumbnailFromPinata(cid);
+  if (pinataUrl) return pinataUrl;
+  await queueTranscoderJob(cid, row);
+  return null;
+}
+
+/**
+ * With `defer`, the response waits only for the video_thumbnails lookup (and
+ * Pinata answers already cached in memory); the Pinata call and transcoder
+ * queueing for the rest are handed to `defer` (the route passes Next's
+ * after()) and those videos come back with a null thumbnail this time.
+ * `onFirstLookup` is called when one of them was never looked up (the
+ * video_thumbnails query answered with no row): its Pinata cover may be ready
+ * within seconds. A failed query does not count.
+ */
+export async function resolveThumbnails(
+  videos: VideoEntry[],
+  defer?: (work: () => Promise<void>) => void,
+  onFirstLookup?: () => void,
+): Promise<VideoEntry[]> {
   const result = [...videos];
   const missing = result
     .map((v, i) => ({ i, hash: v.thumbnailUrl ? null : extractIPFSHash(v.videoUrl) }))
@@ -192,25 +219,42 @@ export async function resolveThumbnails(videos: VideoEntry[]): Promise<VideoEntr
 
   const uniqueHashes = Array.from(new Set(missing.map((e) => e.hash)));
   const resolved = new Map<string, string | null>();
+  const deferred: { cid: string; row: ThumbnailRow | null }[] = [];
 
   await Promise.all(
     uniqueHashes.map(async (cid) => {
-      const row = await getThumbnailRow(cid);
+      const { row, ok } = await lookupThumbnailRow(cid);
       if (row?.status === "ready" && row.thumbnail_url) {
         resolved.set(cid, row.thumbnail_url);
         return;
       }
 
-      const pinataUrl = await fetchThumbnailFromPinata(cid);
-      if (pinataUrl) {
-        resolved.set(cid, pinataUrl);
+      if (defer) {
+        const cached = pinataCache.get(cid);
+        const cachedUrl = cached && Date.now() - cached.timestamp < PINATA_CACHE_TTL ? cached.url : null;
+        resolved.set(cid, cachedUrl);
+        if (!cachedUrl) {
+          deferred.push({ cid, row });
+          // A failed lookup is not a first lookup: during a Supabase outage every
+          // cover would look new and keep the page on the short cache.
+          if (!row && ok) onFirstLookup?.();
+        }
         return;
       }
 
-      resolved.set(cid, null);
-      await queueTranscoderJob(cid, row);
+      resolved.set(cid, await generateThumbnail(cid, row));
     })
   );
+
+  if (defer && deferred.length > 0) {
+    defer(async () => {
+      await Promise.all(deferred.map(async ({ cid, row }) => {
+        const url = await generateThumbnail(cid, row);
+        // Persisted so other instances answer it from video_thumbnails on the first try.
+        if (url) await markReady(cid, url, "pinata");
+      }));
+    });
+  }
 
   for (const { i, hash } of missing) {
     result[i] = { ...result[i], thumbnailUrl: resolved.get(hash) ?? null };

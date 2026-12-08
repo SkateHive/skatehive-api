@@ -140,6 +140,53 @@ describe("resolveThumbnails", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1); // Pinata only
   });
 
+  it("with defer, answers from the DB only and runs Pinata + the transcoder in the deferred work", async () => {
+    const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
+      supabase: { video_thumbnails: [{ data: [], error: null }, { data: [], error: null }] },
+      fetchImpl: async (url: string) => {
+        if (String(url).includes("pinata.cloud")) return pinataResponse(false);
+        return { ok: true, json: async () => ({ thumbnailUrl: "https://new.example/thumb.jpg" }) };
+      },
+    });
+    const deferred: (() => Promise<void>)[] = [];
+
+    const [result] = await resolveThumbnails([video()], (work) => deferred.push(work));
+
+    expect(result.thumbnailUrl).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(deferred).toHaveLength(1);
+
+    await deferred[0]();
+    expect(String(fetchSpy.mock.calls[0][0])).toContain("pinata.cloud");
+    const pending = calls.find((c) => c.table === "video_thumbnails" && c.method === "upsert");
+    expect(pending?.args[0]).toMatchObject({ cid: "bafybeigabc123", status: "pending", attempts: 1 });
+  });
+
+  it("with defer, saves a Pinata hit to video_thumbnails as ready and does not queue the transcoder", async () => {
+    const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
+      supabase: { video_thumbnails: [{ data: [], error: null }, { data: [], error: null }] },
+      fetchImpl: async (url: string) => {
+        expect(String(url)).toContain("pinata.cloud");
+        return pinataResponse(true, "https://pinata.example/thumb.jpg");
+      },
+    });
+    const deferred: (() => Promise<void>)[] = [];
+
+    const [result] = await resolveThumbnails([video()], (work) => deferred.push(work));
+    expect(result.thumbnailUrl).toBeNull();
+
+    await deferred[0]();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const upserts = calls.filter((c) => c.table === "video_thumbnails" && c.method === "upsert");
+    expect(upserts).toHaveLength(1);
+    expect(upserts[0].args[0]).toMatchObject({
+      cid: "bafybeigabc123",
+      thumbnail_url: "https://pinata.example/thumb.jpg",
+      status: "ready",
+      source: "pinata",
+    });
+  });
+
   it("stops retrying once attempts reach the cap", async () => {
     const { resolveThumbnails, fetchSpy } = await loadResolver({
       supabase: {
@@ -157,5 +204,34 @@ describe("resolveThumbnails", () => {
 
     expect(result.thumbnailUrl).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1); // Pinata only
+  });
+  it("flags a first lookup (no row) but not a failed cover or a failed lookup", async () => {
+    const neverSeen = await loadResolver({
+      supabase: { video_thumbnails: [{ data: [], error: null }] },
+      fetchImpl: async () => pinataResponse(false),
+    });
+    const first = vi.fn();
+    await neverSeen.resolveThumbnails([video()], () => {}, first);
+    expect(first).toHaveBeenCalled();
+
+    const exhausted = await loadResolver({
+      supabase: {
+        video_thumbnails: [
+          { data: [{ cid: "bafybeigabc123", thumbnail_url: null, status: "failed", attempts: 3, updated_at: new Date(0).toISOString() }], error: null },
+        ],
+      },
+      fetchImpl: async () => pinataResponse(false),
+    });
+    const again = vi.fn();
+    await exhausted.resolveThumbnails([video()], () => {}, again);
+    expect(again).not.toHaveBeenCalled();
+
+    const outage = await loadResolver({
+      supabase: { video_thumbnails: [{ data: null, error: { message: "fetch failed" } }] },
+      fetchImpl: async () => pinataResponse(false),
+    });
+    const down = vi.fn();
+    await outage.resolveThumbnails([video()], () => {}, down);
+    expect(down).not.toHaveBeenCalled();
   });
 });

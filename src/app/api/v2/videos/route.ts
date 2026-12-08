@@ -1,21 +1,31 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { HAFSQL_Database } from '@/lib/hafsql_database';
 import { extractVideosFromPost, VideoEntry } from '@/lib/video-extraction';
 import { resolveThumbnails } from '@/lib/video-thumbnails';
-import { buildVideoPostsQuery } from '@/lib/video-posts-query';
+import {
+  buildVideoPostsQuery,
+  decodeVideoCursor,
+  encodeVideoCursor,
+  postsPerPage,
+  type VideoCursor,
+} from '@/lib/video-posts-query';
 import { normalizeHafVotes } from '@/app/api/v2/feed/helpers';
 
 const hafDb = new HAFSQL_Database();
 
+// pendingCover: a cover is being looked up for the first time (see resolveThumbnails).
+type VideoPage = { videos: VideoEntry[]; hasMore: boolean; nextCursor: string | null; pendingCover: boolean };
+
 // Short TTL so new posts appear quickly (60s vs feed's 5min)
-const cache: Map<string, { data: VideoEntry[]; timestamp: number }> = new Map();
-const activeUpdates = new Set<string>();
+const cache: Map<string, { data: VideoPage; timestamp: number; ttl: number }> = new Map();
 const CACHE_TTL = 60_000; // 1 minute
+// A page with a cover still being looked up (after()) is kept briefly, so the cover shows up soon.
+const PENDING_COVER_TTL = 10_000;
 
 function cleanupCache() {
   const now = Date.now();
   for (const [key, value] of cache.entries()) {
-    if (now - value.timestamp > CACHE_TTL) {
+    if (now - value.timestamp > value.ttl) {
       cache.delete(key);
     }
   }
@@ -23,97 +33,34 @@ function cleanupCache() {
 
 const PARENT_PERMLINK = process.env.PARENT_PERMLINK || '';
 
-// Fetch posts from HAFSQL with a lean SELECT (no user metadata, no body-heavy fields we don't need)
-async function fetchVideoPostsBatch(
-  community: string,
-  parentPermlink: string,
-  author: string,
-  limit: number,
-  offset: number,
-): Promise<any[]> {
-  const { query, params } = buildVideoPostsQuery(community, parentPermlink, author, limit, offset);
-  const result = await hafDb.executeQuery(query, params);
-
-  // Normalize votes from HAFSQL json_agg
-  return result.rows.map(row => ({
-    ...row,
-    votes: normalizeHafVotes(row.votes),
-  }));
-}
-
 /**
- * Fetch enough posts to fill the requested video count.
- * Not every post has a video, so we overfetch and iterate.
+ * One page = one query over a fixed window of posts (see postsPerPage): after
+ * `cursor` when given, else at OFFSET (page-1)*window. Every video in those
+ * posts is returned, so no page rescans or skips the ones before it.
  */
 async function fetchVideos(
   community: string,
   parentPermlink: string,
   author: string,
-  targetCount: number,
+  limit: number,
   page: number,
-): Promise<{ videos: VideoEntry[]; hasMore: boolean }> {
-  const videos: VideoEntry[] = [];
-  const BATCH_SIZE = targetCount * 3; // overfetch ratio
-  const MAX_ITERATIONS = 4; // safety cap
-  const startOffset = (page - 1) * targetCount;
+  cursor: VideoCursor | null,
+): Promise<VideoPage> {
+  const window = postsPerPage(limit);
+  const offset = cursor ? 0 : (page - 1) * window;
+  const { query, params } = buildVideoPostsQuery(community, parentPermlink, author, window, offset, cursor);
+  const { rows } = await hafDb.executeQuery(query, params);
 
-  // We need to skip `startOffset` worth of video entries, then collect `targetCount`
-  let dbOffset = 0;
-  let skippedVideos = 0;
-  let iterations = 0;
+  const videos = rows.flatMap(row => extractVideosFromPost({ ...row, votes: normalizeHafVotes(row.votes) }));
+  const hasMore = rows.length === window;
+  const last = rows[rows.length - 1];
 
-  while (videos.length < targetCount && iterations < MAX_ITERATIONS) {
-    iterations++;
-    const rows = await fetchVideoPostsBatch(community, parentPermlink, author, BATCH_SIZE, dbOffset);
+  // Resolve thumbnails: metadata/body (already set) -> our cache -> Pinata -> transcoder.
+  // Pinata and the transcoder run after the response is sent.
+  let pendingCover = false;
+  const resolvedVideos = await resolveThumbnails(videos, after, () => { pendingCover = true; });
 
-    if (rows.length === 0) break; // no more posts
-
-    for (const row of rows) {
-      const entries = extractVideosFromPost(row);
-      for (const entry of entries) {
-        if (skippedVideos < startOffset) {
-          skippedVideos++;
-          continue;
-        }
-        videos.push(entry);
-        if (videos.length >= targetCount) break;
-      }
-      if (videos.length >= targetCount) break;
-    }
-
-    dbOffset += BATCH_SIZE;
-
-    // If this batch was full but we still need more, keep going
-    if (rows.length < BATCH_SIZE) break;
-  }
-
-  // Check if there are more videos by seeing if we exhausted the batch
-  const hasMore = videos.length >= targetCount;
-
-  // Resolve thumbnails: metadata/body (already set) -> our cache -> Pinata -> transcoder
-  const resolvedVideos = await resolveThumbnails(videos);
-
-  return { videos: resolvedVideos, hasMore };
-}
-
-async function updateCacheInBackground(
-  community: string,
-  parentPermlink: string,
-  author: string,
-  targetCount: number,
-  page: number,
-  cacheKey: string,
-) {
-  if (activeUpdates.has(cacheKey)) return;
-  activeUpdates.add(cacheKey);
-  try {
-    const { videos } = await fetchVideos(community, parentPermlink, author, targetCount, page);
-    cache.set(cacheKey, { data: videos, timestamp: Date.now() });
-  } catch (error) {
-    console.error('Background video cache update failed:', error);
-  } finally {
-    activeUpdates.delete(cacheKey);
-  }
+  return { videos: resolvedVideos, hasMore, nextCursor: hasMore ? encodeVideoCursor(last) : null, pendingCover };
 }
 
 export async function GET(request: NextRequest) {
@@ -122,45 +69,53 @@ export async function GET(request: NextRequest) {
   const author = (searchParams.get('author') || '').trim().toLowerCase();
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const limit = Math.min(50, Math.max(1, Number(searchParams.get('limit')) || 20));
+  const rawCursor = searchParams.get('cursor');
+  // A present but empty ?cursor= is invalid too; it must not fall back to page numbers under a cursor cache key.
+  const cursor = rawCursor !== null ? decodeVideoCursor(rawCursor) : null;
+  const emptyPagination = { currentPage: page, limit, hasNextPage: false, nextPage: null, nextCursor: null };
+
+  if (rawCursor !== null && !cursor) {
+    return NextResponse.json(
+      { success: false, error: 'Invalid cursor', data: [], pagination: emptyPagination },
+      { status: 400 },
+    );
+  }
 
   try {
     cleanupCache();
 
-    const cacheKey = `videos:${community}:${author}:${page}:${limit}`;
+    const cacheKey = `videos:${community}:${author}:${rawCursor ?? page}:${limit}`;
     const cached = cache.get(cacheKey);
 
-    let videos: VideoEntry[];
-    let hasMore: boolean;
-
+    let result: VideoPage;
     if (cached) {
-      videos = cached.data;
-      hasMore = videos.length >= limit;
-      console.log(`[videos] cache hit: ${cacheKey}, ${videos.length} videos`);
+      result = cached.data;
+      console.log(`[videos] cache hit: ${cacheKey}, ${result.videos.length} videos`);
     } else {
       console.log(`[videos] cache miss: ${cacheKey}`);
-      const result = await fetchVideos(community, PARENT_PERMLINK, author, limit, page);
-      videos = result.videos;
-      hasMore = result.hasMore;
-      cache.set(cacheKey, { data: videos, timestamp: Date.now() });
+      result = await fetchVideos(community, PARENT_PERMLINK, author, limit, page, cursor);
+      cache.set(cacheKey, { data: result, timestamp: Date.now(), ttl: result.pendingCover ? PENDING_COVER_TTL : CACHE_TTL });
     }
-
-    // Always refresh in background so next request is fresh
-    setTimeout(() => updateCacheInBackground(community, PARENT_PERMLINK, author, limit, page, cacheKey), 0);
 
     return NextResponse.json({
       success: true,
-      data: videos,
+      data: result.videos,
       pagination: {
         currentPage: page,
         limit,
-        hasNextPage: hasMore,
-        nextPage: hasMore ? page + 1 : null,
+        hasNextPage: result.hasMore,
+        // With a cursor, page is ignored, so a page number would point elsewhere.
+        nextPage: result.hasMore && !cursor ? page + 1 : null,
+        // Keyset position of the next page: pass back as ?cursor= (then page is ignored).
+        nextCursor: result.nextCursor,
       },
     }, {
       status: 200,
       headers: {
-        // Short edge cache: 60s serve, 30s stale-while-revalidate
-        'Cache-Control': 's-maxage=60, stale-while-revalidate=30',
+        // Short edge cache: 60s serve, 30s stale-while-revalidate; 10s while a cover is pending
+        'Cache-Control': result.pendingCover
+          ? 's-maxage=10, stale-while-revalidate=10'
+          : 's-maxage=60, stale-while-revalidate=30',
       },
     });
 
@@ -169,12 +124,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: false,
       data: [],
-      pagination: {
-        currentPage: page,
-        limit,
-        hasNextPage: false,
-        nextPage: null,
-      },
+      pagination: emptyPagination,
     }, { status: 500 });
   }
 }
