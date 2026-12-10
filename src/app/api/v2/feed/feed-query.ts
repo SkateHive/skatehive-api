@@ -16,6 +16,8 @@ import { HAFSQL_Database } from '@/lib/hafsql_database';
  * index: that index walks every comment of the author (19k for knowhow92,
  * ~7 s cold), while the feed bitmap stays ~9k pages that the main feed keeps hot.
  * The total comes from a window count over the same rows, so no second query.
+ * permlink breaks ties: `created` has 1 s precision, and without a total order
+ * two same-second snaps can swap across OFFSET pages (one repeats, one is lost).
  */
 export async function fetchFeedRows(
   hafDb: HAFSQL_Database,
@@ -42,7 +44,7 @@ export async function fetchFeedRows(
       SELECT c.author, c.permlink, c.created, COUNT(*) OVER () AS total
       FROM hafsql.comments_table c
       ${where}
-      ORDER BY c.created DESC
+      ORDER BY c.created DESC, c.permlink DESC
       LIMIT @limit
       OFFSET @offset
     )
@@ -84,7 +86,7 @@ export async function fetchFeedRows(
     FROM page p
     JOIN comments c ON c.author = p.author AND c.permlink = p.permlink
     LEFT JOIN accounts a ON a.name = c.author
-    ORDER BY p.created DESC;
+    ORDER BY p.created DESC, p.permlink DESC;
   `;
 
   const label = `HAFSQL Feed Query [${Date.now()}]`;
