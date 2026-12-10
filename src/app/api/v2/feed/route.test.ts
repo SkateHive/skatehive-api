@@ -50,6 +50,10 @@ describe("GET /api/v2/feed", () => {
     // container prefix stays out of the index condition (see feed-query.ts).
     expect(pageCte).toMatch(/c\.tags @> @tags::jsonb/);
     expect(pageCte).toMatch(/COUNT\(\*\) OVER \(\)/);
+    // A total order keeps OFFSET pages stable: created is per second, and
+    // (created, author, permlink) is unique. Both the page and the outer join keep it.
+    expect(pageCte).toMatch(/ORDER BY c\.created DESC, c\.permlink DESC, c\.author DESC/);
+    expect(sql).toMatch(/ORDER BY p\.created DESC, p\.permlink DESC, p\.author DESC/);
     expect(pageCte).not.toMatch(/LIKE/);
     // pg returns COUNT (bigint) as text; clients do children + 1.
     expect(sql).toMatch(/SELECT COUNT\(\*\)::int\s+FROM comments ch/);
