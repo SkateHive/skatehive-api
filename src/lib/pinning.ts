@@ -7,3 +7,15 @@
  * full endpoint URL.
  */
 export const PINATA_API_BASE = (process.env.PINATA_API_BASE || 'https://api.pinata.cloud').replace(/\/+$/, '');
+
+/**
+ * Scheme + host of PINATA_API_BASE only (no userinfo, path or query), for
+ * places whose URL is shown publicly, such as /api/status.
+ */
+export const PINATA_API_ORIGIN = (() => {
+  try {
+    return new URL(PINATA_API_BASE).origin;
+  } catch {
+    return 'https://api.pinata.cloud';
+  }
+})();
