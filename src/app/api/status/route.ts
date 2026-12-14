@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { TRANSCODE_SERVICES } from '../transcode/config';
+import { PINATA_API_BASE } from '@/lib/pinning';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,7 +104,7 @@ const SERVICE_DEFINITIONS: ServiceDefinition[] = [
     category: 'Storage',
     description: 'IPFS pinning + media gateway',
     healthUrl: process.env.PINATA_JWT
-      ? 'https://api.pinata.cloud/data/testAuthentication'
+      ? `${PINATA_API_BASE}/data/testAuthentication`
       : 'https://ipfs.skatehive.app',
     probe: 'pinata',
   },

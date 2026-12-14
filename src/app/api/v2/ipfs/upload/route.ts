@@ -15,10 +15,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { validateApiKey, checkRateLimit } from '@/app/utils/apiAuth';
+import { PINATA_API_BASE } from '@/lib/pinning';
 
 // Configuration
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
-const PINATA_API_URL = 'https://api.pinata.cloud/pinning/pinFileToIPFS';
+const PINATA_API_URL = `${PINATA_API_BASE}/pinning/pinFileToIPFS`;
 const SKATEHIVE_GATEWAY = 'https://ipfs.skatehive.app/ipfs/';
 
 // Supported file extensions

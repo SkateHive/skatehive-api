@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/utils/supabase/supabaseClient";
 import { isWhatsappBot, MEDIA_IMAGE_MAX_BYTES, sniffImage } from "@/lib/whatsapp/core";
 import { botGate, fail, linkedUserId } from "@/lib/whatsapp/routeKit";
+import { PINATA_API_BASE } from '@/lib/pinning';
 
 export const runtime = "nodejs";
 
-const PINATA_URL = "https://api.pinata.cloud/pinning/pinFileToIPFS";
+const PINATA_URL = `${PINATA_API_BASE}/pinning/pinFileToIPFS`;
 const GATEWAY = "https://ipfs.skatehive.app/ipfs/";
 
 // Production has the key/secret pair (like lib/video-thumbnails.ts); a JWT
