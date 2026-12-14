@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/app/utils/supabase/supabaseClient";
 import { THUMBNAIL_SERVICE_URL, THUMBNAIL_SHARED_SECRET } from "@/app/api/transcode/config";
 import { extractIPFSHash, type VideoEntry } from "./video-extraction";
+import { PINATA_API_BASE } from './pinning';
 
 // Lazy thumbnail resolver for /api/v2/videos (F3). Chain: metadata/body (done
 // upstream, before this runs) -> our own video_thumbnails cache -> Pinata
@@ -40,7 +41,7 @@ async function fetchThumbnailFromPinata(hash: string): Promise<string | null> {
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), PINATA_TIMEOUT_MS);
-    const res = await fetch(`https://api.pinata.cloud/data/pinList?hashContains=${hash}&status=pinned`, {
+    const res = await fetch(`${PINATA_API_BASE}/data/pinList?hashContains=${encodeURIComponent(hash)}&status=pinned`, {
       headers: { pinata_api_key: apiKey, pinata_secret_api_key: apiSecret },
       signal: controller.signal,
     });
