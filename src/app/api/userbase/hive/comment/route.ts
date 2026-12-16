@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveUserbaseUserId } from "@/lib/userbase/session";
-import { resolveSigner, broadcastComment, recordSoftPost } from "@/lib/userbase/posting";
+import {
+  resolveSigner,
+  broadcastComment,
+  recordSoftPost,
+  sharedPermlinkTakenByOther,
+} from "@/lib/userbase/posting";
 import { getSafeUserIdentifier } from "@/lib/userbase/safeUser";
 
 export const runtime = "nodejs";
@@ -27,7 +32,8 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  const permlink = String(body?.permlink || "") || genPermlink();
+  const requestedPermlink = String(body?.permlink || "");
+  const permlink = requestedPermlink || genPermlink();
   const title = body?.title ? String(body.title) : "";
 
   let signer;
@@ -36,6 +42,17 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     console.error("[userbase/hive/comment] signer", e);
     return NextResponse.json({ success: false, error: "Posting not available" }, { status: 500 });
+  }
+
+  if (
+    signer.usingDefault &&
+    requestedPermlink &&
+    (await sharedPermlinkTakenByOther(userId, signer.author, requestedPermlink))
+  ) {
+    return NextResponse.json(
+      { success: false, error: "That permlink belongs to another post" },
+      { status: 403 }
+    );
   }
 
   const incoming =

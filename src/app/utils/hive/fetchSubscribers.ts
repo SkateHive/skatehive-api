@@ -50,7 +50,8 @@ export const fetchSubscribers = async (community: string, limit = 100): Promise<
 
 
     const subscribers = await hafDb.executeQuery(
-    `SELECT account_name FROM hafsql.community_subs WHERE community_name = '${community}'`
+    `SELECT account_name FROM hafsql.community_subs WHERE community_name = @community`,
+    [{ name: "community", value: community }]
     );
 
     return subscribers.rows.map(subscriber => ({ hive_author: subscriber.account_name }));

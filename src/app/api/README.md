@@ -58,7 +58,6 @@ The V2 API provides enhanced features, better performance, and comprehensive ska
 | Endpoint             | Method   | Description                |
 | -------------------- | -------- | -------------------------- |
 | `/api/v2/comments`   | GET/POST | Comments data and creation |
-| `/api/v2/vote`       | POST     | Cast votes on content      |
 | `/api/v2/createpost` | POST     | Create new posts           |
 
 ### 💰 Economy & Wallet

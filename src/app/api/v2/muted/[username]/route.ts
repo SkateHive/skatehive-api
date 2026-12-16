@@ -23,9 +23,9 @@ SELECT
 muted_name
 FROM hafsql.mutes
 WHERE 
-muter_name = '${username}'
+muter_name = @username
 LIMIT 1000 OFFSET ${validOffset};
-    `);
+    `, [{ name: "username", value: username }]);
 
         if (!rows) {
             return NextResponse.json(

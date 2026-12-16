@@ -79,8 +79,12 @@ export async function verifyHiveSignature(args: {
     return { ok: false, status: 404, error: "Hive account not found." };
   }
   if (!account) return { ok: false, status: 404, error: "Hive account not found." };
-  const postingKeys: string[] = (account.posting?.key_auths || []).map((e: any) => String(e[0]));
-  if (!postingKeys.includes(args.hivePublicKey)) {
+  // The key must satisfy the posting authority on its own (multisig weight).
+  const threshold = Number(account.posting?.weight_threshold ?? 1);
+  const weight = (account.posting?.key_auths || [])
+    .filter((e: any) => String(e[0]) === args.hivePublicKey)
+    .reduce((sum: number, e: any) => sum + Number(e[1]), 0);
+  if (!(threshold > 0) || weight < threshold) {
     return { ok: false, status: 403, error: "Public key is not authorized to post for this Hive account." };
   }
   return { ok: true };

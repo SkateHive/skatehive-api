@@ -1,5 +1,9 @@
 import { Asset } from '@hiveio/dhive';
-import { supabase } from './supabase/supabaseClient'; // Use the existing Supabase client
+import { supabase as supabaseAnon, supabaseLeaderboardAdmin } from './supabase/supabaseClient';
+
+// Writes go through the service role; the anon key is only a fallback for
+// environments without SUPABASE_LEADERBOARD_SERVICE_ROLE_KEY.
+const supabase = supabaseLeaderboardAdmin ?? supabaseAnon;
 import { logWithColor, fetchAccountInfo, extractEthAddressFromHiveAccount } from './hive/hiveUtils';
 import { DataBaseAuthor } from './types';
 import { convertVestingSharesToHivePower, calculateUserVoteValue } from './hive/hiveUtils';

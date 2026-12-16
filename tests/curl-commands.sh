@@ -127,9 +127,6 @@ curl -s "$BASE_URL/api/v2/__wallet/web3warrior" | jq
 # POST ENDPOINTS (require data)
 # ===============================
 
-# Vote endpoint (requires proper payload)
-# curl -s -X POST "$BASE_URL/api/v2/vote" -H "Content-Type: application/json" -d '{"vote_data":"here"}' | jq
-
 # Create post endpoint (requires proper payload) 
 # curl -s -X POST "$BASE_URL/api/v2/createpost" -H "Content-Type: application/json" -d '{"post_data":"here"}' | jq
 

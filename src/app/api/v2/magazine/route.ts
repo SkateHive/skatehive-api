@@ -19,9 +19,9 @@ export async function GET(request: Request) {
     const {rows: totalRows} = await db.executeQuery(`
       SELECT COUNT(*) as total
       FROM comments c
-      WHERE c.category = '${MY_COMMUNITY_CATEGORY}'
+      WHERE c.category = @community
       AND c.deleted = false
-    `);
+    `, [{ name: "community", value: MY_COMMUNITY_CATEGORY }]);
     
     const total = parseInt(totalRows[0].total);
 
@@ -79,7 +79,7 @@ export async function GET(request: Request) {
       LEFT JOIN operation_effective_comment_vote_view v 
         ON c.author = v.author 
         AND c.permlink = v.permlink
-      WHERE c.category = '${MY_COMMUNITY_CATEGORY}'
+      WHERE c.category = @community
       AND c.deleted = false
       AND c.parent_author = ''  -- This ensures we only get main posts, not comments
       GROUP BY 
@@ -121,7 +121,7 @@ export async function GET(request: Request) {
       ORDER BY c.created DESC
       LIMIT ${limit}
       OFFSET ${offset}
-    `);
+    `, [{ name: "community", value: MY_COMMUNITY_CATEGORY }]);
 
     return NextResponse.json(
       { 

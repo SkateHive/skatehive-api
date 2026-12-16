@@ -18,10 +18,11 @@ function bearer(token: string) {
   });
 }
 
-function sessionRow(expiresInMs: number) {
+function sessionRow(expiresInMs: number, ageMs = 10 * DAY_MS) {
   return {
     id: "session-1",
     user_id: "user-1",
+    created_at: new Date(Date.now() - ageMs).toISOString(),
     expires_at: new Date(Date.now() + expiresInMs).toISOString(),
     revoked_at: null,
   };
@@ -71,6 +72,27 @@ describe("userbase sessions", () => {
 
     await expect(mod.getBearerUserId(bearer("t"))).resolves.toBe("user-1");
     warn.mockRestore();
+  });
+
+  it("rejects a session older than a year even if still sliding", async () => {
+    const { mod, supabase } = await loadSession([
+      { data: [sessionRow(20 * DAY_MS, 366 * DAY_MS)], error: null },
+    ]);
+
+    await expect(mod.getBearerUserId(bearer("t"))).resolves.toBeNull();
+    expect(updates(supabase)).toHaveLength(0);
+  });
+
+  it("never extends past a year from creation", async () => {
+    const { mod, supabase } = await loadSession([
+      { data: [sessionRow(5 * DAY_MS, 355 * DAY_MS)], error: null },
+      { data: null, error: null },
+    ]);
+
+    await expect(mod.getBearerUserId(bearer("t"))).resolves.toBe("user-1");
+    const [update] = updates(supabase);
+    const newExpiry = new Date(update.args[0].expires_at).getTime();
+    expect(newExpiry - Date.now()).toBeLessThanOrEqual(10 * DAY_MS + 1000);
   });
 
   it("rejects an expired session and does not revive it", async () => {

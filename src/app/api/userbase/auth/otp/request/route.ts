@@ -20,6 +20,9 @@ const RESEND_THROTTLE_SECONDS = 30;
 const APP_IP_LIMIT = 10;
 const APP_EMAIL_LIMIT = 5;
 const HOUR_MS = 60 * 60 * 1000;
+// Codes per address per hour, counted in the database (all apps together):
+// each code allows MAX_ATTEMPTS guesses, so this caps guessing per hour.
+const EMAIL_HOURLY_LIMIT = 5;
 
 export async function POST(req: NextRequest) {
   if (!supabaseAdmin) {
@@ -50,6 +53,15 @@ export async function POST(req: NextRequest) {
     }
     recordAttempt(ipKey, HOUR_MS);
     recordAttempt(emailKey, HOUR_MS);
+  }
+
+  const { count: hourCount, error: countError } = await supabaseAdmin
+    .from("userbase_email_otps")
+    .select("id", { count: "exact", head: true })
+    .eq("email", email)
+    .gte("created_at", new Date(Date.now() - HOUR_MS).toISOString());
+  if (countError || (hourCount ?? 0) >= EMAIL_HOURLY_LIMIT) {
+    return NextResponse.json(RATE_LIMITED_BODY, { status: 429 });
   }
 
   // Resend throttle is independent for each authenticated app / first-party.

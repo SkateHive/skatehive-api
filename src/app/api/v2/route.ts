@@ -16,7 +16,6 @@ export async function GET() {
                 market:         "/api/v2/market",
                 balance:        "/api/v2/balance",
                 rewards:        "/api/v2/balance/[username]/rewards",
-                vote:           "/api/v2/vote",
                 search:         "/api/v2/search",
             }
         },

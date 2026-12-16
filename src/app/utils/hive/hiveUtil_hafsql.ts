@@ -42,9 +42,12 @@ export const fetchDelegatedCurator = async (username: string): Promise<string> =
 
     const query = `SELECT hp_equivalent as community_curator_delegation
 FROM hafsql.delegations
-where delegator ='${username}' and delegatee = '${COMMUNITY_CURATOR}';`
+where delegator = @username and delegatee = @curator;`
 
-    const { rows, headers } = await hafDb.executeQuery(query);
+    const { rows, headers } = await hafDb.executeQuery(query, [
+        { name: "username", value: username },
+        { name: "curator", value: COMMUNITY_CURATOR },
+    ]);
     if (rows.length > 0) {
         console.log("NEWS: only delegate to communit curator "
             + COMMUNITY_CURATOR
@@ -157,11 +160,11 @@ LEFT JOIN (
   GROUP BY delegatee
 ) d_in ON d_in.delegatee = a.name
 
-WHERE a.name = '${username}';
+WHERE a.name = @username;
 
 `
 
-        const { rows } = await hafDb.executeQuery(query);
+        const { rows } = await hafDb.executeQuery(query, [{ name: "username", value: username }]);
         const userAccount: Account = {
             ...rows[0],
             // posting_json_metadata: JSON.parse(rows[0].posting_json_metadata || '{}'),

@@ -10,6 +10,8 @@ import { supabaseAdmin } from "@/app/utils/supabase/supabaseClient";
 const SESSION_TTL_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = SESSION_TTL_DAYS * DAY_MS;
+// Hard cap from creation: sliding renewal never keeps a session past this.
+const SESSION_MAX_AGE_MS = 365 * DAY_MS;
 
 export function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -55,7 +57,7 @@ async function userIdForToken(token: string): Promise<string | null> {
   if (!supabaseAdmin) return null;
   const { data } = await supabaseAdmin
     .from("userbase_sessions")
-    .select("id, user_id, expires_at, revoked_at")
+    .select("id, user_id, created_at, expires_at, revoked_at")
     .eq("refresh_token_hash", hashToken(token))
     .is("revoked_at", null)
     .limit(1);
@@ -63,7 +65,9 @@ async function userIdForToken(token: string): Promise<string | null> {
   if (!session) return null;
   const expiresAt = new Date(session.expires_at).getTime();
   if (expiresAt < Date.now()) return null;
-  await extendSessionIfStale(session.id, expiresAt);
+  const hardLimit = new Date(session.created_at).getTime() + SESSION_MAX_AGE_MS;
+  if (!Number.isFinite(hardLimit) || hardLimit < Date.now()) return null;
+  await extendSessionIfStale(session.id, expiresAt, hardLimit);
   return session.user_id as string;
 }
 
@@ -71,18 +75,22 @@ async function userIdForToken(token: string): Promise<string | null> {
  * Sliding expiry: a session that is still being used never runs out. The app
  * keeps its token for good, so a fixed 30 days silently logged active skaters
  * out and every signed action came back "Unauthorized". Extends at most once a
- * day per session; a failed write never blocks the request.
+ * day per session, never past `hardLimit` (SESSION_MAX_AGE_MS after creation);
+ * a failed write never blocks the request.
  */
 async function extendSessionIfStale(
   sessionId: string,
-  expiresAt: number
+  expiresAt: number,
+  hardLimit: number
 ): Promise<void> {
   if (!supabaseAdmin) return;
   if (expiresAt - Date.now() > SESSION_TTL_MS - DAY_MS) return;
+  const next = Math.min(Date.now() + SESSION_TTL_MS, hardLimit);
+  if (next <= expiresAt) return;
   try {
     const { error } = await supabaseAdmin
       .from("userbase_sessions")
-      .update({ expires_at: new Date(Date.now() + SESSION_TTL_MS).toISOString() })
+      .update({ expires_at: new Date(next).toISOString() })
       .eq("id", sessionId);
     if (error) console.warn("[userbase/session] extend failed", error.message);
   } catch (e) {
