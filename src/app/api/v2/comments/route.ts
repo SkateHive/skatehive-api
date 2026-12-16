@@ -71,8 +71,8 @@ export async function GET(request: NextRequest) {
       LEFT JOIN operation_effective_comment_vote_view v 
         ON c.author = v.author 
         AND c.permlink = v.permlink
-      WHERE c.parent_author = '${parent_author}'
-      AND c.parent_permlink = '${parent_permlink}'
+      WHERE c.parent_author = @parent_author
+      AND c.parent_permlink = @parent_permlink
       AND c.deleted = false
       GROUP BY 
         c.id,
@@ -87,7 +87,10 @@ export async function GET(request: NextRequest) {
         c.pending_payout_value,
         a.reputation
       ORDER BY c.created DESC
-    `);
+    `, [
+      { name: "parent_author", value: parent_author },
+      { name: "parent_permlink", value: parent_permlink },
+    ]);
 
     if (!rows || rows.length === 0) {
       return NextResponse.json(

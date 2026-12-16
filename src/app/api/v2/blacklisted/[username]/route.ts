@@ -23,9 +23,9 @@ SELECT
 blacklisted_name
 FROM hafsql.blacklists
 WHERE 
-blacklister_name = '${username}'
+blacklister_name = @username
 LIMIT 1000 OFFSET ${validOffset};
-    `);
+    `, [{ name: "username", value: username }]);
 
         if (!rows) {
             return NextResponse.json(

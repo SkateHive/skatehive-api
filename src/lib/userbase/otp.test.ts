@@ -39,6 +39,27 @@ describe("OTP codes are bound to the client that requested them", () => {
     expect(await issueThenVerify(null, "coletivoxv")).toBe(false);
   });
 
+  it("a guess that loses the attempt-counter race is refused, even with the right code", async () => {
+    const insertSpy = makeFakeSupabase({ userbase_email_otps: [{ data: null, error: null }] });
+    vi.doMock("@/app/utils/supabase/supabaseClient", () => ({ supabaseAdmin: insertSpy }));
+    vi.resetModules();
+    const { createOtp } = await import("./otp");
+    const code = await createOtp("race@example.com", null);
+    const row = insertSpy.calls.find((c) => c.method === "insert")!.args[0];
+
+    const verifyDb = makeFakeSupabase({
+      userbase_email_otps: [
+        { data: [{ id: "o1", code_hash: row.code_hash, attempts: 2, expires_at: row.expires_at, consumed_at: null }], error: null },
+        { data: [], error: null }, // another request bumped attempts first
+      ],
+    });
+    vi.doMock("@/app/utils/supabase/supabaseClient", () => ({ supabaseAdmin: verifyDb }));
+    vi.resetModules();
+    const { verifyOtp } = await import("./otp");
+    expect(await verifyOtp("race@example.com", code, null)).toBe(false);
+    expect(verifyDb.calls).toContainEqual({ table: "userbase_email_otps", method: "eq", args: ["attempts", 2] });
+  });
+
   it("keeps simultaneous first-party and partner codes and attempt budgets independent", async () => {
     const rows: any[] = [];
     // Stateful store applies the query predicates: a canned row would not

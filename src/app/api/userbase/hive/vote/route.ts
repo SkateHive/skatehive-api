@@ -32,6 +32,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Posting not available" }, { status: 500 });
   }
 
+  // The shared account votes for every lite user at once: no downvotes from it.
+  if (signer.usingDefault && weight < 0) {
+    return NextResponse.json(
+      { success: false, error: "Downvotes need your own Hive account" },
+      { status: 403 }
+    );
+  }
+
   try {
     await broadcastVote(signer, author, permlink, weight);
   } catch (e) {

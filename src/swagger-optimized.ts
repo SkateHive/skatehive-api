@@ -305,12 +305,6 @@ export const swaggerDocument = {
     },
 
     // V2 Utility Endpoints
-    '/api/v2/vote': {
-      post: createEndpoint({
-        tags: ['V2 Utilities'],
-        summary: 'Cast a vote on content'
-      })
-    },
     '/api/v2/comments': {
       get: createEndpoint({
         tags: ['V2 Utilities'],

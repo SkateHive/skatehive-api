@@ -66,11 +66,19 @@ export async function verifyOtp(
   if (new Date(row.expires_at) < new Date()) return false;
   if (row.attempts >= MAX_ATTEMPTS) return false;
 
-  if (row.code_hash !== hashCode(em, code, appId)) {
-    await supabaseAdmin
-      .from("userbase_email_otps")
-      .update({ attempts: row.attempts + 1 })
-      .eq("id", row.id);
+  // Claim this attempt before checking the code (compare-and-swap on the
+  // counter), so parallel guesses can't all read the same count.
+  const { data: claimed } = await supabaseAdmin
+    .from("userbase_email_otps")
+    .update({ attempts: row.attempts + 1 })
+    .eq("id", row.id)
+    .eq("attempts", row.attempts)
+    .select("id");
+  if (!claimed || claimed.length === 0) return false;
+
+  const expected = Buffer.from(row.code_hash, "hex");
+  const given = Buffer.from(hashCode(em, code, appId), "hex");
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
     return false;
   }
 

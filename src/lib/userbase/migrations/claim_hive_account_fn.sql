@@ -72,3 +72,7 @@ begin
   return query select v_user_id, v_created;
 end;
 $$ language plpgsql;
+
+-- Server-only (service role). Never callable through PostgREST by the public roles.
+revoke execute on function public.claim_hive_account(text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.claim_hive_account(text, text, text, text, text) to service_role;

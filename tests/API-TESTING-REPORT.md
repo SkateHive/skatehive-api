@@ -54,7 +54,6 @@ These endpoints need to be tested with proper data/users:
 ### V2 Utility Endpoints
 - `GET /api/v2/comments` - Comments data
 - `POST /api/v2/comments` - Create comment
-- `POST /api/v2/vote` - Cast vote
 - `POST /api/v2/createpost` - Create post
 - `GET /api/v2/market` - Market data
 - `GET /api/v2/skatespots` - Skate spots info
@@ -124,7 +123,6 @@ These endpoints need to be tested with proper data/users:
    - `/api/skatehive`
 
 3. Verify POST endpoints with proper payloads:
-   - `/api/v2/vote`
    - `/api/v2/createpost`
    - `/api/v2/comments`
 

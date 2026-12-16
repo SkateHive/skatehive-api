@@ -49,6 +49,17 @@ describe("POST /api/userbase/auth/otp/request — email brand", () => {
     expect(db.calls).toContainEqual({ table: "userbase_email_otps", method: "eq", args: ["app_id", ""] });
   });
 
+  it("refuses a sixth code for the same address within the hour", async () => {
+    db = makeFakeSupabase({ userbase_email_otps: [{ data: null, error: null, count: 5 }] });
+    vi.doMock("@/app/utils/supabase/supabaseClient", () => ({ supabaseAdmin: db }));
+    vi.resetModules();
+    const { POST } = await import("./route");
+    const res = await POST(req({ email: "flood@example.com" }));
+    expect(res.status).toBe(429);
+    expect(createOtp).not.toHaveBeenCalled();
+    expect(sendOtpEmail).not.toHaveBeenCalled();
+  });
+
   it("authenticated coletivoxv → Coletivo brand, app-bound OTP", async () => {
     vi.stubEnv("USERBASE_APP_CLIENTS", `coletivoxv:${sha256Hex(SECRET)}`);
     const POST = await load();

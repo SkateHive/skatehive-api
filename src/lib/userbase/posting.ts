@@ -187,3 +187,32 @@ export async function recordSoftVote(
     { onConflict: "user_id,author,permlink" }
   );
 }
+
+/**
+ * On the shared account every lite user signs as the same Hive author, and on
+ * Hive re-using a permlink edits that post. A client-chosen permlink is only
+ * allowed when it is new or was first posted by this same user.
+ */
+export async function sharedPermlinkTakenByOther(
+  userId: string,
+  author: string,
+  permlink: string
+): Promise<boolean> {
+  if (!supabaseAdmin) return true;
+  const { data, error } = await supabaseAdmin
+    .from("userbase_soft_posts")
+    .select("user_id")
+    .eq("author", author)
+    .eq("permlink", permlink)
+    .limit(20);
+  if (error) return true;
+  if (data && data.length > 0) return !data.some((r) => r.user_id === userId);
+  try {
+    const content = (await HiveClient.database.call("get_content", [author, permlink])) as {
+      author?: string;
+    };
+    return Boolean(content?.author);
+  } catch {
+    return true;
+  }
+}

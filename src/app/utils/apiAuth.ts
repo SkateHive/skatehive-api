@@ -5,6 +5,11 @@
  */
 
 import { NextRequest } from 'next/server';
+import crypto from 'crypto';
+
+function sha256(value: string): Buffer {
+  return crypto.createHash('sha256').update(value).digest();
+}
 
 export interface AuthResult {
   isValid: boolean;
@@ -65,18 +70,23 @@ export function validateApiKey(request: NextRequest): AuthResult {
   }
   
   const apiKey = parts[1];
-  const validKeys = getValidApiKeys();
-  
-  if (!validKeys.has(apiKey)) {
+  const given = sha256(apiKey);
+  // Constant-time comparison against every configured key.
+  let matchedName: string | undefined;
+  for (const [key, name] of getValidApiKeys()) {
+    if (crypto.timingSafeEqual(sha256(key), given)) matchedName = name;
+  }
+
+  if (!matchedName) {
     return {
       isValid: false,
       error: 'Invalid API key'
     };
   }
-  
+
   return {
     isValid: true,
-    apiKeyName: validKeys.get(apiKey)
+    apiKeyName: matchedName
   };
 }
 

@@ -22,12 +22,12 @@ export async function GET(request: Request) {
       SELECT COUNT(*) as total
   FROM comments c
   WHERE (
-    c.category = '${MY_COMMUNITY_CATEGORY}'
+    c.category = @community
     OR 
-    (c.parent_author = '${parent_author}' AND c.parent_permlink = '${parent_permlink}')
+    (c.parent_author = @parent_author AND c.parent_permlink = @parent_permlink)
   )
   AND c.deleted = false
-    `);
+    `, [{ name: "community", value: MY_COMMUNITY_CATEGORY }, { name: "parent_author", value: parent_author }, { name: "parent_permlink", value: parent_permlink }]);
 
         const total = parseInt(totalRows[0].total);
 
@@ -90,9 +90,9 @@ export async function GET(request: Request) {
         ON c.author = v.author 
         AND c.permlink = v.permlink
       WHERE (
-        (c.category = '${MY_COMMUNITY_CATEGORY}' AND c.parent_author = '')
+        (c.category = @community AND c.parent_author = '')
         OR 
-        (c.parent_author = '${parent_author}' AND c.parent_permlink = '${parent_permlink}')
+        (c.parent_author = @parent_author AND c.parent_permlink = @parent_permlink)
       )
       AND c.deleted = false
       GROUP BY 
@@ -134,7 +134,7 @@ export async function GET(request: Request) {
       ORDER BY c.created DESC
       LIMIT ${limit}
       OFFSET ${offset}
-    `);
+    `, [{ name: "community", value: MY_COMMUNITY_CATEGORY }, { name: "parent_author", value: parent_author }, { name: "parent_permlink", value: parent_permlink }]);
 
         return NextResponse.json(
             {

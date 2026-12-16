@@ -168,8 +168,8 @@ async function probeExternal(
       if (!service.healthUrl.startsWith('http')) {
         return buildResult(service, false, startTime, 'SUPABASE_URL not configured');
       }
-      const anon =
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+      // Public health probe: never send the service-role key.
+      const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
       const res = await fetch(service.healthUrl, {
         headers: anon ? { apikey: anon } : undefined,
         signal,
