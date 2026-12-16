@@ -20,8 +20,9 @@ const RESEND_THROTTLE_SECONDS = 30;
 const APP_IP_LIMIT = 10;
 const APP_EMAIL_LIMIT = 5;
 const HOUR_MS = 60 * 60 * 1000;
-// Codes per address per hour, counted in the database (all apps together):
-// each code allows MAX_ATTEMPTS guesses, so this caps guessing per hour.
+// Codes per address per hour and per app (first-party is its own budget),
+// counted in the database: each code allows MAX_ATTEMPTS guesses, so this caps
+// guessing per hour without letting one client exhaust another's budget.
 const EMAIL_HOURLY_LIMIT = 5;
 
 export async function POST(req: NextRequest) {
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
     .from("userbase_email_otps")
     .select("id", { count: "exact", head: true })
     .eq("email", email)
+    .eq("app_id", appIdOf(app) ?? "")
     .gte("created_at", new Date(Date.now() - HOUR_MS).toISOString());
   if (countError || (hourCount ?? 0) >= EMAIL_HOURLY_LIMIT) {
     return NextResponse.json(RATE_LIMITED_BODY, { status: 429 });

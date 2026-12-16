@@ -191,7 +191,9 @@ export async function recordSoftVote(
 /**
  * On the shared account every lite user signs as the same Hive author, and on
  * Hive re-using a permlink edits that post. A client-chosen permlink is only
- * allowed when it is new or was first posted by this same user.
+ * allowed when it is new or belongs to this user: the first attribution row
+ * for it is theirs or, without one (attribution write failed), the post on
+ * chain carries their safe id, which the server always sets itself.
  */
 export async function sharedPermlinkTakenByOther(
   userId: string,
@@ -204,14 +206,24 @@ export async function sharedPermlinkTakenByOther(
     .select("user_id")
     .eq("author", author)
     .eq("permlink", permlink)
-    .limit(20);
+    .order("created_at", { ascending: true })
+    .limit(1);
   if (error) return true;
-  if (data && data.length > 0) return !data.some((r) => r.user_id === userId);
+  if (data && data.length > 0) return data[0].user_id !== userId;
   try {
     const content = (await HiveClient.database.call("get_content", [author, permlink])) as {
       author?: string;
+      json_metadata?: string;
     };
-    return Boolean(content?.author);
+    if (!content?.author) return false;
+    const safe = getSafeUserIdentifier(userId);
+    let onchain: unknown = null;
+    try {
+      onchain = JSON.parse(content.json_metadata || "{}")?.skatehive_user ?? null;
+    } catch {
+      onchain = null;
+    }
+    return !(safe && onchain === safe);
   } catch {
     return true;
   }
