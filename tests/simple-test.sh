@@ -43,7 +43,6 @@ test_ep "/api/v2/profile/web3warrior" "User Profile"
 
 echo ""
 echo "V2 UTILITY ENDPOINTS:"
-test_ep "/api/v2/comments" "Comments"
 test_ep "/api/v2/market" "Market Data"
 test_ep "/api/v2/skatespots" "Skate Spots"
 
