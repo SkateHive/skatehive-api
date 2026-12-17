@@ -51,7 +51,6 @@ echo ""
 echo "V2 CONTENT & UTILITY:"
 check_status "/api/v2/skatesnaps" "SkateSnaps"
 check_status "/api/v2/skatesnaps/trending" "Trending snaps"
-check_status "/api/v2/comments" "Comments"
 check_status "/api/v2/market" "Market data"
 check_status "/api/v2/skatespots" "Skate spots"
 

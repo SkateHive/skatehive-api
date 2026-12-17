@@ -128,10 +128,6 @@ echo -e "${GREEN}🔧 V2 UTILITY ENDPOINTS${NC}"
 echo "======================="
 
 # V2 Utility Endpoints
-test_endpoint "GET" "/api/v2/comments" "Get comments"
-
-test_endpoint "GET" "/api/v2/comments?page=1&limit=5" "Get comments with pagination"
-
 test_endpoint "GET" "/api/v2/market" "Get market data"
 
 test_endpoint "GET" "/api/v2/skatespots" "Get skate spots information"

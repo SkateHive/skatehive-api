@@ -305,20 +305,6 @@ export const swaggerDocument = {
     },
 
     // V2 Utility Endpoints
-    '/api/v2/comments': {
-      get: createEndpoint({
-        tags: ['V2 Utilities'],
-        summary: 'Get comments',
-        parameters: [
-          { $ref: '#/components/parameters/PageParam' },
-          { $ref: '#/components/parameters/LimitParam' }
-        ]
-      }),
-      post: createEndpoint({
-        tags: ['V2 Utilities'],
-        summary: 'Create a new comment'
-      })
-    },
     '/api/v2/createpost': {
       post: createEndpoint({
         tags: ['V2 Utilities'],

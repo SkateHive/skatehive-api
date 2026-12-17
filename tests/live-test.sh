@@ -84,7 +84,6 @@ test_endpoint "GET" "/api/v2/balance/$USERNAME?username=$USERNAME" "User Balance
 
 echo "🛠️ UTILITY ENDPOINTS"
 echo "===================="
-test_endpoint "GET" "/api/v2/comments" "Comments"
 test_endpoint "GET" "/api/v2/market" "Market Data"
 test_endpoint "GET" "/api/v2/skatespots" "Skate Spots"
 
