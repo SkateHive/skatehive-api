@@ -20,7 +20,6 @@ These endpoints need to be tested with proper data/users:
 | `GET /api/v2/leaderboard` | Leaderboard data | Needs database connection |
 | `GET /api/v2/feed` | General feed | Requires Hive data |
 | `GET /api/v2/skatesnaps` | SkateSnaps content | Community-specific posts |
-| `GET /api/v2/comments` | Comments data | Post comments |
 | `GET /api/v2/market` | Market information | Token/economic data |
 | `GET /api/skatehive` | Legacy leaderboard | Supabase connection |
 | `GET /api/leaderboard` | V1 leaderboard | Legacy endpoint |
@@ -52,8 +51,6 @@ These endpoints need to be tested with proper data/users:
 - `GET /api/v2/balance/{username}` - User balance info
 
 ### V2 Utility Endpoints
-- `GET /api/v2/comments` - Comments data
-- `POST /api/v2/comments` - Create comment
 - `POST /api/v2/createpost` - Create post
 - `GET /api/v2/market` - Market data
 - `GET /api/v2/skatespots` - Skate spots info
@@ -124,7 +121,6 @@ These endpoints need to be tested with proper data/users:
 
 3. Verify POST endpoints with proper payloads:
    - `/api/v2/createpost`
-   - `/api/v2/comments`
 
 ## 📋 Documentation Status
 

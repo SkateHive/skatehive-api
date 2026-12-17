@@ -51,7 +51,6 @@ curl -X GET "http://localhost:3000/api/v2"
       "skatesnaps_trending": "/api/v2/skatesnaps/trending"
     },
     "engagement": {
-      "comments": "/api/v2/comments",
       "createpost": "/api/v2/createpost"
     },
     "economy": {
@@ -125,7 +124,6 @@ curl -X GET "http://localhost:3000/api/v2"
 
 | Endpoint             | Method   | Description                | Status     |
 | -------------------- | -------- | -------------------------- | ---------- |
-| `/api/v2/comments`   | GET/POST | Comments data and creation | 🔄 Testing |
 | `/api/v2/createpost` | POST     | Create new posts           | 🔄 Testing |
 
 ### 💰 Economy Endpoints

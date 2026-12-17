@@ -68,10 +68,6 @@ curl -s "$BASE_URL/api/v2/skatesnaps/trending" | jq
 # V2 UTILITY ENDPOINTS
 # ===============================
 
-# Comments
-curl -s "$BASE_URL/api/v2/comments" | jq
-curl -s "$BASE_URL/api/v2/comments?page=1&limit=5" | jq
-
 # Market data
 curl -s "$BASE_URL/api/v2/market" | jq
 
@@ -131,4 +127,3 @@ curl -s "$BASE_URL/api/v2/__wallet/web3warrior" | jq
 # curl -s -X POST "$BASE_URL/api/v2/createpost" -H "Content-Type: application/json" -d '{"post_data":"here"}' | jq
 
 # Create comment endpoint (requires proper payload)
-# curl -s -X POST "$BASE_URL/api/v2/comments" -H "Content-Type: application/json" -d '{"comment_data":"here"}' | jq
