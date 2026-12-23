@@ -81,6 +81,14 @@ export default function StatusPage() {
       services: ServiceHealth[];
     }[] = [
       {
+        id: "ovh",
+        label: "ovh-server",
+        host: "transcode.skatehive.app",
+        note: "primary · video transcoding · IPFS node",
+        image: "/oracle-server.png",
+        services: [],
+      },
+      {
         id: "macmini",
         label: "mac-mini-m4",
         host: "minivlad.tail83ea3e.ts.net",
@@ -91,7 +99,7 @@ export default function StatusPage() {
       {
         id: "oracle",
         label: "oracle-cloud",
-        host: "transcode.skatehive.app",
+        host: "transcode.skatehive.app/oracle",
         note: "HA transcoding · API uptime",
         image: "/oracle-server.png",
         services: [],
@@ -117,6 +125,11 @@ export default function StatusPage() {
     data.services.forEach((service) => {
       const url = service.healthUrl.toLowerCase();
       const name = service.name.toLowerCase();
+
+      if (name.includes("ovh")) {
+        byId.ovh.services.push(service);
+        return;
+      }
 
       if (url.includes("minivlad") || name.includes("mac mini")) {
         byId.macmini.services.push(service);
