@@ -9,7 +9,7 @@ import {
   getOrCreateHiveUserId,
 } from "@/lib/instagram/signatureAuth";
 import { resolveUserbaseUserId, getPrimaryHiveHandle } from "@/lib/userbase/session";
-import { isAllowedInstagramMediaUrl } from "@/lib/instagram/mediaValidation";
+import { isAllowedInstagramMediaUrl, toOwnIpfsGateway } from "@/lib/instagram/mediaValidation";
 import {
   countQueueItemsForUser,
   enqueueCrossPost,
@@ -115,8 +115,8 @@ export async function POST(req: NextRequest) {
   const title = typeof body?.title === "string" ? body.title.trim() : "";
   const markdown = typeof body?.body === "string" ? body.body : "";
   const permalinkUrl = typeof body?.permalink_url === "string" ? body.permalink_url.trim() : "";
-  const imageUrl = typeof body?.image_url === "string" ? body.image_url.trim() : "";
-  const videoUrl = typeof body?.video_url === "string" ? body.video_url.trim() : "";
+  const imageUrl = typeof body?.image_url === "string" ? toOwnIpfsGateway(body.image_url.trim()) : "";
+  const videoUrl = typeof body?.video_url === "string" ? toOwnIpfsGateway(body.video_url.trim()) : "";
   const tags: string[] = Array.isArray(body?.tags)
     ? body.tags.filter((t: unknown): t is string => typeof t === "string")
     : [];
