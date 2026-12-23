@@ -1,5 +1,6 @@
-# Copy these to Vercel Dashboard:
-# https://vercel.com/your-team/skatehive-api/settings/environment-variables
+# LEGACY file name: production no longer runs on Vercel.
+# Production env for api.skatehive.app lives on the OVH server
+# (/opt/web/<app>/app.env, root-only); ask the infra owner to change it.
 #
 # How to generate API keys:
 # openssl rand -hex 32
@@ -12,4 +13,3 @@ SKATEHIVE_API_KEYS=<key1>:SkatehiveBot,<key2>:SkatehiveApp
 # - Replace the example keys above with real ones (openssl rand -hex 32)
 # - Format: key1:AppName,key2:AnotherApp
 # - You can have multiple keys separated by commas
-# - Enable for: Production, Preview, Development

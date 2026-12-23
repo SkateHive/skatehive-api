@@ -62,7 +62,7 @@ This endpoint provides access to the highest paid posts ever from the SkateHive 
 
 The endpoint uses a multi-level caching strategy:
 
-1. **Global Cache**: Updated by the cron job every 10-30 minutes with the top 500 highest paid posts
+1. **Global Cache**: Updated by the cron job every 30 minutes with the top 500 highest paid posts
 2. **Local Cache**: Per-request cache with 5-minute TTL for paginated queries
 3. **CDN Cache**: 5-minute cache with stale-while-revalidate
 
@@ -74,22 +74,12 @@ The cache is updated by calling:
 GET /api/cron/highest-paid
 ```
 
-### Vercel Cron Configuration
+### Schedule
 
-Add to `vercel.json`:
-
-```json
-{
-  "crons": [
-    {
-      "path": "/api/cron/highest-paid",
-      "schedule": "*/15 * * * *"
-    }
-  ]
-}
-```
-
-This runs the cache update every 15 minutes.
+The API runs on Skatehive's OVH server, and the server's cron calls this endpoint
+every 30 minutes, authenticated with `CRON_SECRET` (`Authorization: Bearer $CRON_SECRET`
+or `x-cron-secret: $CRON_SECRET`). Vercel Cron is no longer used; the entry in
+`vercel.json` is legacy and does not run.
 
 ## Examples
 

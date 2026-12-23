@@ -123,14 +123,15 @@ outbox and never touch Hive. The Instagram request is idempotent by lookup
   5 posts; soft budget of 20s (no new work after it, in-flight calls have 5s
   timeouts).
 - `GET /api/cron/coletivo-resume` with `Authorization: Bearer $CRON_SECRET`
-  (>= 16 chars): same work. NOT in `vercel.json`; add a schedule only after the
-  plan/cost review.
+  (>= 16 chars): same work. NOT scheduled (no entry in the server's cron); add
+  one only after the plan/cost review.
 
 ## Media limits
 
-- Photos go through this API (Vercel body limit), <= 4MB, type checked by magic
+- Photos go through this API, <= 4MB (`src/lib/coletivo/config.ts`), type checked by magic
   bytes; the server hashes and signs the upload itself.
-- Video uploads go from the browser straight to `transcode.skatehive.app`.
+- Video uploads go from the browser straight to `transcode.skatehive.app`
+  (OVH transcoder, with Mac Mini and Oracle fallbacks on the same host).
   **Blocked today for coletivoxv.org by the transcoder's CORS** (its
   `ALLOWED_ORIGINS` needs `https://coletivoxv.org` and `https://www.coletivoxv.org`;
   infra owner). Until then a video is only accepted as an existing gateway CID

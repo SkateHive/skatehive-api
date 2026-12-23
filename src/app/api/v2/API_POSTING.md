@@ -351,7 +351,7 @@ post_to_skatehive(
 
 ## Environment Variables
 
-Add to Vercel or `.env.local`:
+Add to `.env.local` (production: the API's env file on the server, managed by the infra owner):
 
 ```bash
 # API Keys for accessing the endpoints (comma-separated key:name pairs)

@@ -122,7 +122,6 @@ Welcome to the **Skatehive API**! A comprehensive REST API for the skateboarding
 │   ├── file.svg
 │   ├── globe.svg
 │   ├── next.svg
-│   ├── vercel.svg
 │   └── window.svg
 ├── src
 │   ├── app
@@ -161,7 +160,7 @@ Welcome to the **Skatehive API**! A comprehensive REST API for the skateboarding
 │   ├── swagger-optimized.ts
 │   └── swagger-schemas.ts
 ├── tsconfig.json
-└── vercel.json
+└── vercel.json          # legacy: crons now run on the server's cron, not Vercel
 ```
 
 ## 🚀 Getting Started
@@ -334,7 +333,7 @@ Comprehensive tracking of Hive and Ethereum assets, including tokens, NFTs, dona
 ### 📡 External Services
 
 - **Market Data**: Real-time price feeds and market information
-- **IPFS**: Decentralized media storage and delivery
+- **IPFS**: Skatehive's own Kubo node; uploads via the Pinata-compatible pinning service at `pin.skatehive.app`, delivery via the gateway `ipfs.skatehive.app`
 - **Analytics**: Community growth and engagement metrics
 
 ## 📚 Learn More
@@ -346,8 +345,18 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## 🚀 Deploy on Vercel
+## 🚀 Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Production (`api.skatehive.app`) runs on Skatehive's own OVH server in Docker, behind
+nginx with CDN-style caching. It is **not** deployed by Vercel anymore.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Deploy: merge to `main`, then on the server run the install script for the API
+  (`install-web.sh api`), which builds the Docker image from GitHub. There is no
+  automatic deploy on push.
+- Environment: production env vars live on the server (`/opt/web/<app>/app.env`, root-only),
+  not in the Vercel dashboard. Variable names are unchanged; `PINATA_*` vars now point to
+  Skatehive's Pinata-compatible pinning service.
+- Scheduled jobs: the server's cron calls `GET /api/cron/highest-paid` every 30 minutes
+  (authenticated with `CRON_SECRET`). Vercel Cron is off; `vercel.json` is legacy.
+- Video transcoding: `transcode.skatehive.app` (OVH, primary), with fallbacks to the
+  Mac Mini (`/macmini/video/*`) and Oracle (`/oracle/*`) on the same host.

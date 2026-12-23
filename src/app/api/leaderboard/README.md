@@ -11,7 +11,7 @@ Legacy endpoint for fetching and storing leaderboard data for the Skatehive comm
 
 ## Authentication
 
-Each call recomputes the whole leaderboard (about 2 minutes) and writes to Supabase, so both methods require the cron secret: `Authorization: Bearer $CRON_SECRET` or `x-cron-secret: $CRON_SECRET`. Without it the route returns 401 (500 if the server has no `CRON_SECRET`). Scheduled recomputes run off-Vercel; see `scripts/MACMINI-LEADERBOARD-WORKER.md`. To read the leaderboard, use `GET /api/v2/leaderboard`.
+Each call recomputes the whole leaderboard (about 2 minutes) and writes to Supabase, so both methods require the cron secret: `Authorization: Bearer $CRON_SECRET` or `x-cron-secret: $CRON_SECRET`. Without it the route returns 401 (500 if the server has no `CRON_SECRET`). Scheduled recomputes run on the Mac Mini worker, not in the API; see `scripts/MACMINI-LEADERBOARD-WORKER.md`. To read the leaderboard, use `GET /api/v2/leaderboard`.
 
 ## Request Examples
 

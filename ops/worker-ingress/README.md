@@ -1,14 +1,24 @@
-# Worker ingress (2026-09-19)
+# Worker ingress (2026-09-19, updated 2026-12)
 
-## Topology
+> **Current setup (2026-12):** the public entry point `https://transcode.skatehive.app`
+> is now the **OVH server**, which runs the primary transcoder itself. Order of
+> workers: OVH → Mac Mini → Oracle. On the same host, `/macmini/video/*` reaches the
+> Mac Mini through the Oracle ingress described below, and `/oracle/*` reaches the
+> (slow) Oracle worker. This directory documents the **Oracle side** of that path
+> (Caddy + SSH reverse tunnel to the Mac); it is no longer the public front door.
+> The site address in `Caddyfile` still says `transcode.skatehive.app` from the
+> Oracle-ingress era; check what the Oracle host is actually served as before reusing it.
 
-Browser → `https://transcode.skatehive.app` (Oracle Caddy, automatic TLS):
+## Topology (Oracle ingress, behind OVH)
 
-- `/transcode`, `/healthz`, `/progress/*`: local Oracle worker `127.0.0.1:8081`.
+OVH `transcode.skatehive.app` → Oracle Caddy (automatic TLS):
+
+- `/transcode`, `/healthz`, `/progress/*`: local Oracle worker `127.0.0.1:8081`
+  (exposed publicly as `/oracle/*` on the OVH host).
 - `/macmini/video/*`: strip prefix → Oracle loopback `18081` → SSH → Mac `8081`.
 - `/macmini/instagram/*`: strip prefix → Oracle loopback `16666` → SSH → Mac `6666`.
 
-Large upload bodies never go through Vercel. Caddy preserves streaming/SSE,
+Large upload bodies never go through the API. Caddy preserves streaming/SSE,
 limits bodies to 512 MB, and does not replay POST requests. Application code
 selects another worker on failure/capacity exhaustion. Both production registries
 must use these URLs; public Funnel is retained only for legacy clients.
@@ -25,7 +35,7 @@ No private keys or environment secrets are stored in this directory.
 1. Ensure existing SSH access from Mac to Oracle is working and both local
    workers pass `/healthz`. Do not interrupt active jobs.
 2. Run `python3 install-tunnel.py --identity /absolute/path/to/existing/key
-   --host ubuntu@146.235.239.243 --state-dir /absolute/path/to/runtime-state`.
+   --host ubuntu@<oracle-host> --state-dir /absolute/path/to/runtime-state`.
    This installs the persistent user LaunchAgent (at login), not a LaunchDaemon.
    Docker on this Mac also runs in the user session; unattended boot requires
    the existing login/Docker startup arrangement. A reboot was NOT tested.
@@ -50,8 +60,9 @@ No private keys or environment secrets are stored in this directory.
 
 ## Limits (do not claim zero-downtime or resumability)
 
-Oracle is a shared ingress failure domain: two workers are NOT two independent
-public entry points. SSH reconnection does not resume an in-flight POST. The
+Oracle is a shared ingress failure domain for the Mac Mini route: the Mac Mini
+and Oracle workers are NOT independent entry points (both depend on Oracle). The
+OVH worker does not depend on it. SSH reconnection does not resume an in-flight POST. The
 current client may re-upload after a broken connection; jobs/results are not a
 durable resumable queue. Unchanged mobile/older clients still using Funnel need
 an update. Full ingress HA and resumable uploads are separate architecture work.
