@@ -6,10 +6,8 @@ import { checkCronAuth } from '@/app/utils/cronAuth';
 /**
  * Cron endpoint to update the highest paid posts cache
  * 
- * This endpoint should be called periodically (every 10-30 minutes) by:
- * - Vercel Cron Jobs (vercel.json)
- * - External cron service (cron-job.org, etc.)
- * - GitHub Actions scheduled workflow
+ * Called every 30 minutes by the cron on the OVH server that hosts the API.
+ * Any other scheduler works too (cron-job.org, a GitHub Actions workflow).
  * 
  * GET /api/cron/highest-paid
  * 

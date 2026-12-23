@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       if (!pinataResponse.ok) {
         const errorText = await pinataResponse.text();
         console.error('Pinata upload error:', errorText);
-        return NextResponse.json({ error: 'Failed to upload to Pinata', details: errorText }, { status: pinataResponse.status });
+        return NextResponse.json({ error: 'Failed to upload to IPFS', details: errorText }, { status: pinataResponse.status });
       }
 
       const pinataResult = await pinataResponse.json();
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
 
     const isVideo = media?.type.startsWith('video/');
     const mediaType = isVideo ? 'video' : 'image';
-    const ipfsProviderUrl = 'https://gateway.pinata.cloud/ipfs/';
+    const ipfsProviderUrl = 'https://ipfs.skatehive.app/ipfs/';
     let mediaContent = '';
 
     // Handle media embedding based on type

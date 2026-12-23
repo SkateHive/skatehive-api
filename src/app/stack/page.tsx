@@ -50,7 +50,7 @@ const ARCH_LAYERS: ArchLayer[] = [
     index: "02",
     label: "services",
     color: "var(--blue)",
-    desc: "self-hosted · Mac Mini M4 + Oracle · Tailscale mesh",
+    desc: "self-hosted · OVH + Mac Mini M4 + Oracle",
     nodes: [
       { icon: "server", name: "skatehive-api", tech: "Hive aggregator · feed" },
       { icon: "film", name: "video-transcoder", tech: "FFmpeg → H.264 / MP4" },
@@ -64,7 +64,7 @@ const ARCH_LAYERS: ArchLayer[] = [
     color: "var(--amber)",
     desc: "where media + data live",
     nodes: [
-      { icon: "box", name: "IPFS / Pinata", tech: "media files · CIDs" },
+      { icon: "box", name: "IPFS (self-hosted)", tech: "media files · CIDs" },
       { icon: "database", name: "Supabase", tech: "Postgres · leaderboard" },
     ],
   },

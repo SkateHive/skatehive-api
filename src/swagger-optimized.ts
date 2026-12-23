@@ -358,7 +358,7 @@ export const swaggerDocument = {
       get: createEndpoint({
         tags: ['Cron Jobs'],
         summary: 'Update highest paid posts cache',
-        description: 'Refreshes the in-memory cache of highest paid posts. Called automatically every 15 minutes by Vercel Cron.',
+        description: 'Refreshes the in-memory cache of highest paid posts. Called every 30 minutes by the server cron.',
         parameters: [
           {
             in: 'query',
