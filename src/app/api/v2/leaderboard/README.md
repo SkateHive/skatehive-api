@@ -153,7 +153,7 @@ curl -X GET "http://localhost:3000/api/v2/leaderboard?sortBy=score&order=desc"
 ## Caching
 
 - **Cache Duration**: 15 minutes
-- **Update Frequency**: Every hour via cron job
+- **Update Frequency**: recomputed by the Mac Mini worker every 20 min (see `scripts/MACMINI-LEADERBOARD-WORKER.md`)
 - **Invalidation**: Manual refresh available via cron endpoint
 
 ## Use Cases

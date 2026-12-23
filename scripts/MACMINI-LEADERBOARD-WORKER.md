@@ -1,16 +1,17 @@
 # Leaderboard recompute worker (Mac Mini)
 
 The leaderboard **recompute** (fetch Hive/Ethereum data → calculate points → upsert
-to Supabase) is an expensive job that we do **not** want to run on Vercel. Instead it
+to Supabase) is an expensive job that we do **not** want to run inside the API server. Instead it
 runs on the Mac Mini on a schedule via `launchd`, reusing the exact logic from the API
 ([`src/app/api/cron/v2/recompute.ts`](../src/app/api/cron/v2/recompute.ts)).
 
-Vercel keeps doing only the cheap part — serving the precomputed rows from Supabase via
-`GET /api/v2/leaderboard`. The Vercel route `GET /api/cron/v2` remains as a
-`CRON_SECRET`-protected manual/backup trigger but is **not** scheduled on Vercel.
+The API (`api.skatehive.app`, on the OVH server) keeps doing only the cheap part — serving
+the precomputed rows from Supabase via `GET /api/v2/leaderboard`. The route
+`GET /api/cron/v2` remains as a `CRON_SECRET`-protected manual/backup trigger but is
+**not** scheduled (it is not in the server's cron).
 
 ```
-Mac Mini (launchd, every 20 min)         Vercel (read-only)
+Mac Mini (launchd, every 20 min)         API on OVH (read-only)
   scripts/recompute-leaderboard.ts  ─┐      GET /api/v2/leaderboard ─┐
         │ writes                      │            ▲ reads           │
         ▼                             └──► Supabase ◄────────────────┘
@@ -36,8 +37,9 @@ pnpm install
 # 2. Provide env. The job needs the same secrets the API uses:
 #    NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
 #    HAFSQL_SERVER, HAFSQL_DATABASE, HAFSQL_USER, HAFSQL_PWD, ALCHEMY_API_KEY
-#    Put them in .env.local (see example.env). Pull from Vercel if you prefer:
-#    vercel link && vercel env pull .env.local
+#    Put them in .env.local (see example.env). Production values live on the
+#    server (/opt/web/<app>/app.env, root-only); ask the infra owner. Vercel no
+#    longer holds the production env.
 
 # 3. Validate WITHOUT writing anything
 pnpm run recompute:leaderboard -- --check

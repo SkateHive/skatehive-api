@@ -141,7 +141,7 @@ curl -X GET "http://localhost:3000/api/v2"
 
 #### IPFS Upload Endpoint
 
-Upload images and videos to Skatehive IPFS storage via Pinata.
+Upload images and videos to Skatehive's own IPFS node, through its Pinata-compatible pinning service (`pin.skatehive.app`). Files are served from `ipfs.skatehive.app`.
 
 **Authentication**: API key required (Bearer token)
 
