@@ -100,9 +100,9 @@ const SERVICE_DEFINITIONS: ServiceDefinition[] = [
   },
   {
     id: 'pinata',
-    name: 'Pinata / IPFS',
+    name: 'Skatehive IPFS',
     category: 'Storage',
-    description: 'IPFS pinning + media gateway',
+    description: 'IPFS pinning service (Pinata-compatible) + ipfs.skatehive.app gateway',
     healthUrl: process.env.PINATA_JWT
       ? `${PINATA_API_ORIGIN}/data/testAuthentication`
       : 'https://ipfs.skatehive.app',

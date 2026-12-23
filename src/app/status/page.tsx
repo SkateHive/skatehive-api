@@ -91,8 +91,8 @@ export default function StatusPage() {
       {
         id: "macmini",
         label: "mac-mini-m4",
-        host: "minivlad.tail83ea3e.ts.net",
-        note: "primary edge node · IG pulls · video transcoding",
+        host: "transcode.skatehive.app/macmini",
+        note: "secondary · video transcoding · IG pulls",
         image: "/macmini.png",
         services: [],
       },
@@ -100,7 +100,7 @@ export default function StatusPage() {
         id: "oracle",
         label: "oracle-cloud",
         host: "transcode.skatehive.app/oracle",
-        note: "HA transcoding · API uptime",
+        note: "tertiary · fallback transcoding · API uptime",
         image: "/oracle-server.png",
         services: [],
       },
@@ -126,18 +126,20 @@ export default function StatusPage() {
       const url = service.healthUrl.toLowerCase();
       const name = service.name.toLowerCase();
 
-      if (name.includes("ovh")) {
-        byId.ovh.services.push(service);
-        return;
-      }
-
-      if (url.includes("minivlad") || name.includes("mac mini")) {
+      // All three workers share transcode.skatehive.app: match the path
+      // prefixes first, then the OVH root.
+      if (url.includes("/macmini/") || name.includes("mac mini")) {
         byId.macmini.services.push(service);
         return;
       }
 
-      if (url.includes("oracle") || url.includes("sslip.io") || url.includes("transcode.skatehive") || name.includes("oracle")) {
+      if (url.includes("/oracle/") || name.includes("oracle")) {
         byId.oracle.services.push(service);
+        return;
+      }
+
+      if (name.includes("ovh") || url.includes("transcode.skatehive.app")) {
+        byId.ovh.services.push(service);
         return;
       }
 
@@ -1178,6 +1180,8 @@ function sourceTag(id: string): string {
   switch (id) {
     case "macmini-video":
       return "mac·vid";
+    case "ovh-video":
+      return "ovh·vid";
     case "oracle-video":
       return "oracle·vid";
     case "macmini-ig":
