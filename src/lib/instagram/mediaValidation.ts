@@ -11,8 +11,21 @@ const INSTAGRAM_MEDIA_ALLOWED_HOSTS = [
   "images.hive.blog",
   "files.peakd.com",
   "ipfs.skatehive.app",
-  "gateway.pinata.cloud",
 ];
+
+const OWN_IPFS_GATEWAY = "https://ipfs.skatehive.app/ipfs/";
+const PINATA_GATEWAY_RE =
+  /^https?:\/\/(?:gateway\.pinata\.cloud|[a-z0-9-]+\.mypinata\.cloud)\/ipfs\//i;
+
+/**
+ * Old posts link files through Pinata's gateways. Every one of those files is
+ * on Skatehive's own IPFS node and the Pinata account is being closed, so the
+ * URL is moved to our gateway (same CID and path) before Meta is asked to
+ * fetch it.
+ */
+export function toOwnIpfsGateway(url: string): string {
+  return url.replace(PINATA_GATEWAY_RE, OWN_IPFS_GATEWAY);
+}
 
 /** Pure: https only, hostname on the allow-list. */
 export function isAllowedInstagramMediaUrl(url: string): boolean {
