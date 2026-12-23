@@ -1,14 +1,16 @@
 // Shared configuration for transcode services.
 // All servers run the same SkateHive video-transcoder codebase.
-// Both workers use public HTTPS ingress. Mac Mini is reached over a private,
-// supervised tunnel, removing public Tailscale Funnel from the upload path.
+// transcode.skatehive.app is the OVH server (pins to the Skatehive IPFS node);
+// its nginx forwards /macmini/* and /oracle/* to the old Oracle ingress, which
+// reaches the Mac Mini over a private, supervised tunnel (no Tailscale Funnel).
+// Measured 2026-12-22, 34 MB 1080p clip, ffmpeg time: OVH 11.8 s, Mac Mini 7.6 s, Oracle 146 s.
 // IMPORTANT: video blobs should upload directly to transcoder hosts. Do not route
-// normal uploads through Vercel/API functions; serverless body limits cause 413
-// FUNCTION_PAYLOAD_TOO_LARGE before the transcoder sees the file.
+// normal uploads through API functions; body limits cause 413s before the
+// transcoder sees the file.
 export const TRANSCODE_SERVICES = [
   {
     priority: 1,
-    name: 'Oracle (Primary)',
+    name: 'OVH (Primary)',
     healthUrl: 'https://transcode.skatehive.app/healthz',
     transcodeUrl: 'https://transcode.skatehive.app/transcode'
   },
@@ -17,6 +19,12 @@ export const TRANSCODE_SERVICES = [
     name: 'Mac Mini M4 (Secondary)',
     healthUrl: 'https://transcode.skatehive.app/macmini/video/healthz',
     transcodeUrl: 'https://transcode.skatehive.app/macmini/video/transcode'
+  },
+  {
+    priority: 3,
+    name: 'Oracle (Tertiary)',
+    healthUrl: 'https://transcode.skatehive.app/oracle/healthz',
+    transcodeUrl: 'https://transcode.skatehive.app/oracle/transcode'
   }
 ];
 

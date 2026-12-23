@@ -13,10 +13,16 @@ const LOG_SOURCES = [
     url: 'https://transcode.skatehive.app/macmini/video/logs?limit=25',
   },
   {
+    id: 'ovh-video',
+    name: 'OVH · video',
+    type: 'transcode' as const,
+    url: 'https://transcode.skatehive.app/logs?limit=25',
+  },
+  {
     id: 'oracle-video',
     name: 'Oracle · video',
     type: 'transcode' as const,
-    url: 'https://transcode.skatehive.app/logs?limit=25',
+    url: 'https://transcode.skatehive.app/oracle/logs?limit=25',
   },
   {
     id: 'macmini-ig',
