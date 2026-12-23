@@ -350,11 +350,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 Production (`api.skatehive.app`) runs on Skatehive's own OVH server in Docker, behind
 nginx with CDN-style caching. It is **not** deployed by Vercel anymore.
 
-- Deploy: merge to `main`, then on the server run the install script for the API
-  (`install-web.sh api`), which builds the Docker image from GitHub. There is no
-  automatic deploy on push.
+- Deploy: **merging to `main` deploys.** The server checks `main` every 2 minutes, builds
+  the Docker image (Next `output: "standalone"`, with build cache) and swaps the container.
+  If the new container isn't healthy it rolls back to the previous image by itself. A manual
+  run (`install-web.sh api` on the server) is still possible.
 - Environment: production env vars live on the server (`/opt/web/<app>/app.env`, root-only),
-  not in the Vercel dashboard. Variable names are unchanged; `PINATA_*` vars now point to
+  not in the Vercel dashboard, and they don't change on their own. Before merging anything that
+  needs a new env var, ask whoever runs the server to add it first. Variable names are unchanged; `PINATA_*` vars now point to
   Skatehive's Pinata-compatible pinning service.
 - Scheduled jobs: the server's cron calls `GET /api/cron/highest-paid` every 30 minutes
   (authenticated with `CRON_SECRET`). Vercel Cron is off; `vercel.json` is legacy.
