@@ -90,7 +90,7 @@ describe("resolveThumbnails", () => {
     const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
       supabase: { video_thumbnails: [{ data: [], error: null }] },
       fetchImpl: async (url: string) => {
-        expect(String(url)).toContain("pinata.cloud");
+        expect(String(url)).toContain("pin.skatehive.app");
         return pinataResponse(true, "https://pinata.example/thumb.jpg");
       },
     });
@@ -106,7 +106,7 @@ describe("resolveThumbnails", () => {
     const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
       supabase: { video_thumbnails: [{ data: [], error: null }] },
       fetchImpl: async (url: string, init?: any) => {
-        if (String(url).includes("pinata.cloud")) return pinataResponse(false);
+        if (String(url).includes("pin.skatehive.app")) return pinataResponse(false);
         expect(String(url)).toBe("https://transcoder.test/thumbnail");
         expect(init.headers["x-thumbnail-secret"]).toBe("test-thumbnail-secret");
         expect(JSON.parse(init.body)).toEqual({ cid: "bafybeigabc123" });
@@ -129,7 +129,7 @@ describe("resolveThumbnails", () => {
         ],
       },
       fetchImpl: async (url: string) => {
-        if (String(url).includes("pinata.cloud")) return pinataResponse(false);
+        if (String(url).includes("pin.skatehive.app")) return pinataResponse(false);
         throw new Error("transcoder should not be called inside the backoff window");
       },
     });
@@ -144,7 +144,7 @@ describe("resolveThumbnails", () => {
     const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
       supabase: { video_thumbnails: [{ data: [], error: null }, { data: [], error: null }] },
       fetchImpl: async (url: string) => {
-        if (String(url).includes("pinata.cloud")) return pinataResponse(false);
+        if (String(url).includes("pin.skatehive.app")) return pinataResponse(false);
         return { ok: true, json: async () => ({ thumbnailUrl: "https://new.example/thumb.jpg" }) };
       },
     });
@@ -157,7 +157,7 @@ describe("resolveThumbnails", () => {
     expect(deferred).toHaveLength(1);
 
     await deferred[0]();
-    expect(String(fetchSpy.mock.calls[0][0])).toContain("pinata.cloud");
+    expect(String(fetchSpy.mock.calls[0][0])).toContain("pin.skatehive.app");
     const pending = calls.find((c) => c.table === "video_thumbnails" && c.method === "upsert");
     expect(pending?.args[0]).toMatchObject({ cid: "bafybeigabc123", status: "pending", attempts: 1 });
   });
@@ -166,7 +166,7 @@ describe("resolveThumbnails", () => {
     const { resolveThumbnails, fetchSpy, calls } = await loadResolver({
       supabase: { video_thumbnails: [{ data: [], error: null }, { data: [], error: null }] },
       fetchImpl: async (url: string) => {
-        expect(String(url)).toContain("pinata.cloud");
+        expect(String(url)).toContain("pin.skatehive.app");
         return pinataResponse(true, "https://pinata.example/thumb.jpg");
       },
     });
@@ -195,7 +195,7 @@ describe("resolveThumbnails", () => {
         ],
       },
       fetchImpl: async (url: string) => {
-        if (String(url).includes("pinata.cloud")) return pinataResponse(false);
+        if (String(url).includes("pin.skatehive.app")) return pinataResponse(false);
         throw new Error("transcoder should not be called once attempts hit the cap");
       },
     });
