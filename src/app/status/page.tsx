@@ -85,7 +85,7 @@ export default function StatusPage() {
         label: "ovh-server",
         host: "transcode.skatehive.app",
         note: "primary · video transcoding · IPFS node",
-        image: "/oracle-server.png",
+        image: "/ovh-server.svg",
         services: [],
       },
       {
